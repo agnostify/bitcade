@@ -23,7 +23,7 @@ Choose Upload game, then Studio. Studio lets you pick one of six worlds, jump, d
 
 ## Upload a game or share a link
 
-Choose Upload and drop in a self-contained HTML file or a ZIP. The ZIP needs one index.html, either at the top level or inside a folder. Include the scripts, styles, images, fonts and sounds it references directly. Bitcade packs these files into one HTML page in your browser. The archive, extracted contents and finished page must each fit in 1 MB (1,000,000 bytes). A ZIP can have up to 128 entries.
+Choose Upload and drop in a self-contained HTML file or a ZIP. The ZIP needs one index.html, either at the top level or inside a folder. Include the scripts, styles, images, fonts and sounds it references directly. Canvas games can load bundled sprites and sounds with relative image or audio paths. Bitcade packs these files into one HTML page in your browser. The archive, extracted contents and finished page must each fit in 1 MB (1,000,000 bytes). A ZIP can have up to 128 entries.
 
 Choose Preview to play before publishing. Games run in an isolated frame with restricted network and storage access. Use Link for larger exports, WebAssembly, games that load files on demand, or games on a store. Paste an HTTPS game or store page. Players see the destination first and choose whether to open it in another tab. Bitcade scores and duels work only inside the arcade.
 

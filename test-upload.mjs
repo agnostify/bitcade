@@ -168,11 +168,14 @@ try {
       '<title>Tap Toy</title><link rel="stylesheet" href="styles/main.css"><script defer src="./play.js"></script><button>Tap here</button><img src="dot.png">',
     ),
     "demo/play.js": strToU8(
-      'const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"bitcade:score",score:7},"*")}',
+      'const sprite=new Image();sprite.id="sprite";sprite.src="art/"+"hero.png";document.body.append(sprite);const music=new Audio("ding.wav");music.id="music";document.body.append(music);const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"bitcade:score",score:7},"*")}',
     ),
     "demo/styles/main.css": strToU8(
       "button{color:rgb(12, 34, 56);background-image:url(../dot.png)}",
     ),
+    "demo/favicon.png": readFileSync("public/0.png"),
+    "demo/art/hero.png": readFileSync("public/1.png"),
+    "demo/ding.wav": strToU8("RIFF"),
     "demo/dot.png": readFileSync("public/2.png"),
   });
   const drop = await p.evaluateHandle(
@@ -195,8 +198,17 @@ try {
   const frame = p.frameLocator("iframe");
   await expect(frame.locator("button")).toHaveCSS("color", "rgb(12, 34, 56)");
   await expect
-    .poll(() => frame.locator("img").evaluate((img) => img.naturalWidth))
+    .poll(() =>
+      frame.locator("img:not(#sprite)").evaluate((img) => img.naturalWidth),
+    )
     .toBeGreaterThan(0);
+  await expect
+    .poll(() => frame.locator("#sprite").evaluate((img) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(frame.locator("#music")).toHaveAttribute(
+    "src",
+    /^data:audio\/wav/,
+  );
   await frame.locator("button").click();
   await expect(p.getByText("Score received · 7")).toBeVisible();
   await button("Close preview").click();

@@ -98,6 +98,21 @@ try {
       },
     });
     expect(r.status()).toEqual(400);
+    const coverAttempt = await a.request.post(url + "/api", {
+      headers: { origin: url },
+      data: {
+        action: "publish",
+        title: "No upload",
+        description: "Click",
+        world: 1,
+        speed: 2,
+        mode: 0,
+        cover: await a.evaluate(() =>
+          document.createElement("canvas").toDataURL("image/jpeg"),
+        ),
+      },
+    });
+    expect(coverAttempt.status()).toEqual(400);
   } else {
     await a.getByRole("button", { name: "Upload", exact: true }).click();
     await a.getByLabel("Game file", { exact: true }).setInputFiles({

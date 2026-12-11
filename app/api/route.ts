@@ -300,7 +300,7 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         return fail("Choose a web game or enter a valid https:// link.");
       let cover = "";
       if (
-        (!uploads && (html || link)) ||
+        (!uploads && (html || link || b.cover)) ||
         !title ||
         title.length > 40 ||
         !description ||

@@ -113,6 +113,9 @@ function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
   function asset(ref: string, from: string) {
     if (/^(data:|#)/i.test(ref)) return ref;
     const { data, name } = source(ref, from);
+    return encodeMedia(data, name);
+  }
+  function encodeMedia(data: Uint8Array, name: string) {
     const type = media[name.split(".").pop()!.toLowerCase()];
     if (!type) throw Error(dynamic);
     let binary = "";
@@ -152,12 +155,47 @@ function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
     el.setAttribute("src", asset(el.getAttribute("src")!, index));
   for (const el of doc.querySelectorAll("video[poster]"))
     el.setAttribute("poster", asset(el.getAttribute("poster")!, index));
-  if (
-    [...files.keys()].some(
-      (name) => !used.has(name) && !/\.(txt|md|map)$/i.test(name),
+  // A canvas game often creates its own sprites and sounds. Resolve these
+  // paths inside the game, never on the arcade page. Ignore unrelated files.
+  const sprites: [string, string][] = [];
+  for (const [name, data] of files) {
+    if (/\.wasm$/i.test(name)) throw Error(dynamic);
+    if (
+      !used.has(name) &&
+      Object.hasOwn(media, name.split(".").pop()!.toLowerCase())
     )
-  )
-    throw Error(dynamic);
+      sprites.push([name, encodeMedia(data, name)]);
+  }
+  if (sprites.length) {
+    const bootstrap = doc.createElement("script");
+    const base = root + index.split("/").map(encodeURIComponent).join("/");
+    const payload = JSON.stringify([base, sprites]).replace(/</g, "\\u003c");
+    bootstrap.textContent = `(()=>{
+      const [base, files] = ${payload};
+      const media = new Map(files);
+      function local(value){
+        if(typeof value!=="string" || /^(data:|blob:)/i.test(value))return value;
+        try {
+          const url=new URL(value,base);
+          if(url.origin===new URL(base).origin)
+            return media.get(decodeURIComponent(url.pathname.slice(1))) ?? value;
+        }catch{}
+        return value;
+      }
+      for(const proto of [HTMLImageElement.prototype,HTMLMediaElement.prototype,HTMLSourceElement.prototype]){
+        const src=Object.getOwnPropertyDescriptor(proto,"src");
+        if(src?.configurable && src.set)
+          Object.defineProperty(proto,"src",{...src,set(value){src.set.call(this,local(value))}});
+        const original=proto.setAttribute;
+        proto.setAttribute=function(k,v){return original.call(this,k,k==="src"?local(v):v)};
+      }
+      window.Audio=new Proxy(window.Audio,{construct(target,args,ctor){
+        if(args.length)args[0]=local(args[0]);
+        return Reflect.construct(target,args,ctor);
+      }});
+    })();`;
+    doc.head.prepend(bootstrap);
+  }
   return "<!doctype html>\n" + doc.documentElement.outerHTML;
 }
 
