@@ -1189,3 +1189,450 @@ details {
     font-size: 14px;
   }
 }
+
+/* Creator desk */
+.creator {
+  max-width: 840px;
+  margin: 0 auto;
+}
+.creatorTitle {
+  margin-bottom: 20px;
+}
+.creatorTitle h2 {
+  font-size: 32px;
+}
+.reward,
+.methods,
+.loadedFile,
+.loadedFile span,
+.imageTools,
+.publishRow,
+.fileTips summary,
+.options summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reward {
+  color: var(--lime);
+  font-weight: 700;
+  font-size: 14px;
+}
+.reward span {
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: -4px;
+}
+.methods {
+  gap: 4px;
+  padding: 4px;
+  background: var(--panel);
+  border-radius: var(--pill);
+  margin-bottom: 20px;
+}
+.methods button {
+  flex: 1;
+  color: #c2c2d2;
+  border-radius: var(--pill);
+}
+.methods button[aria-pressed="true"] {
+  outline: none;
+  color: var(--lime);
+  background: #2a3326;
+}
+.creator :is(button, a, input, summary, textarea, select):focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.creator button:not(.primary):hover,
+.creator summary:hover {
+  color: var(--lime);
+}
+.creator input[hidden] {
+  display: none;
+}
+.dropzone,
+.uploader form,
+.studio,
+.urlEntry,
+.loadedFile {
+  background: var(--panel);
+  border-radius: var(--large);
+  padding: 28px;
+}
+.dropzone {
+  min-height: 352px;
+  background: #191925 url(/arcade-sky.svg) center bottom / cover;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+}
+.cartridge {
+  width: 144px;
+  height: 84px;
+  color: var(--lime);
+  margin-bottom: 12px;
+}
+.dropzone h3 {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.dropzone p {
+  margin: 8px 0 20px;
+  color: #d5d4e5;
+}
+.dropzone .helper {
+  margin: 12px 0 0;
+  color: #cac9dc;
+}
+.dropzone.dragging {
+  outline: 2px dashed var(--lime);
+  outline-offset: -8px;
+}
+.creator p[role="alert"] {
+  color: #ffb6a7;
+  margin: 12px 0 0;
+}
+.fileTips {
+  margin: 12px auto;
+}
+.fileTips summary {
+  justify-content: center;
+  color: #cecfdd;
+}
+.fileTips a,
+.destination,
+.imageTools button {
+  color: var(--lime);
+}
+.fileTips p {
+  max-width: 65ch;
+  margin: 8px auto;
+}
+.fileTips[open] {
+  background: var(--panel);
+  border-radius: var(--card);
+  padding: 16px 24px;
+}
+.fileTips[open] summary {
+  justify-content: start;
+}
+.fileTips[open] p {
+  margin-left: 0;
+}
+.fileTips summary::after,
+.options summary::after {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border: 2px solid;
+  border-top: none;
+  border-left: none;
+  transform: rotate(45deg);
+  margin: -4px 4px 0 6px;
+}
+details[open].fileTips summary::after,
+details[open].options > summary::after {
+  transform: rotate(225deg);
+  margin-top: 4px;
+}
+.fileTips summary::-webkit-details-marker,
+.options > summary::-webkit-details-marker {
+  display: none;
+}
+.urlEntry,
+.loadedFile,
+.playtest {
+  margin-bottom: 16px;
+}
+.loadedFile {
+  padding: 12px 20px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.loadedFile span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1;
+  font-weight: 700;
+}
+.loadedFile svg {
+  color: var(--lime);
+}
+.loadedFile button {
+  font-size: 14px;
+}
+.urlEntry label,
+.studio p:first-child,
+.fields label:first-child {
+  margin-top: 0;
+}
+.destination,
+.externalGame a {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.externalGame {
+  margin: 20px 0;
+  text-align: center;
+}
+.externalGame img.cover {
+  border-radius: var(--card);
+  aspect-ratio: 16/9;
+}
+.externalGame b {
+  color: white;
+}
+.cover[src^="/api/cover"],
+.cover[src^="data:"] {
+  image-rendering: auto;
+  object-position: center;
+}
+.listingGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(248px, 36%);
+  gap: 32px;
+}
+.creator label,
+.cardEditor h3,
+.studio h3 {
+  font-weight: 700;
+}
+.creator input,
+.creator textarea,
+.creator select {
+  font-weight: 400;
+}
+.fields label {
+  margin-bottom: 0;
+}
+.fields textarea {
+  min-height: 122px;
+  margin-bottom: 4px;
+}
+.fields small {
+  justify-content: end;
+}
+.creator .helper {
+  font-size: 14px;
+  line-height: 20px;
+  margin: 4px 0 12px;
+}
+.cardEditor .card {
+  background: #101017;
+}
+.cardEditor .info {
+  padding: 10px 14px;
+}
+.imageTools {
+  justify-content: space-between;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.imageTools button + button {
+  color: #dfdfeb;
+}
+.options {
+  border-top: 1px solid var(--line);
+  margin: 16px 0 0;
+  padding: 8px 0;
+}
+.options > summary {
+  color: inherit;
+  font-weight: 700;
+}
+.options > summary span {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 400;
+}
+.options .playOptions summary {
+  display: list-item;
+  font-weight: 400;
+  color: var(--lime);
+}
+.options .playOptions summary::after {
+  display: none;
+}
+.publishRow {
+  gap: 24px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.publishRow .helper {
+  max-width: 46ch;
+  margin: 0;
+}
+.studio .row label {
+  flex: 1;
+}
+.studio .worlds {
+  margin-bottom: 20px;
+}
+.studio .worlds button[aria-pressed="true"] {
+  outline: none;
+}
+.studio .worlds button[aria-pressed="true"] img {
+  opacity: 0.55;
+}
+.studio .worlds svg {
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cartBody {
+    transition: transform 0.23s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .dropzone:hover .cartBody,
+  .dragging .cartBody {
+    transform: translateY(-6px);
+  }
+  .uploader form,
+  .playtest,
+  .loadedFile,
+  .urlEntry,
+  .studio {
+    animation: insertGame 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes insertGame {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+@media (max-width: 700px) {
+  .creatorTitle h2 {
+    font-size: 24px;
+  }
+  .creatorTitle {
+    margin: 12px 0 16px;
+  }
+  .reward span {
+    display: none;
+  }
+  .methods {
+    margin-bottom: 16px;
+  }
+  .methods button {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .dropzone,
+  .studio,
+  .uploader form,
+  .urlEntry {
+    padding: 20px 16px;
+  }
+  .dropzone h3 {
+    font-size: 22px;
+  }
+  .dropzone p {
+    max-width: 27ch;
+  }
+  .loadedFile {
+    gap: 4px 12px;
+    padding: 16px;
+  }
+  .loadedFile span {
+    flex-basis: 100%;
+  }
+  .loadedFile button + button {
+    margin-left: auto;
+  }
+  .listingGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .cardEditor .card {
+    max-width: 400px;
+  }
+  .publishRow {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .publishRow button.primary {
+    border-radius: var(--small);
+  }
+  .options > summary {
+    font-size: 15px;
+  }
+  .fileTips summary {
+    font-size: 14px;
+  }
+  .creator .worlds {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 365px) {
+  .methods svg,
+  .reward svg {
+    display: none;
+  }
+  .imageTools button {
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+
+.touchDrop {
+  display: none;
+}
+@media (pointer: coarse) {
+  .touchDrop {
+    display: inline;
+  }
+  .desktopDrop {
+    display: none;
+  }
+}
+.creator .loadedFile:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.rewardWon {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: #222c1d;
+  color: var(--lime);
+  border-radius: var(--card);
+  padding: 16px;
+  margin-bottom: 16px;
+  font-weight: 700;
+}
+.rewardWon svg {
+  width: 24px;
+  height: 24px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rewardWon {
+    animation: insertGame 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .rewardWon svg {
+    animation: starPop 0.36s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes starPop {
+    0% {
+      transform: scale(0.5) rotate(-30deg);
+    }
+    65% {
+      transform: scale(1.25);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+}

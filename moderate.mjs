@@ -37,7 +37,7 @@ try {
  FROM games g JOIN releases r ON g.id=r.game WHERE NOT EXISTS (SELECT 1 FROM hidden h WHERE h.game=g.id AND h.post=0)
  )
  SELECT c.source,COUNT(DISTINCT c.name) signups,COUNT(DISTINCT p.author) creators,
- COUNT(DISTINCT CASE WHEN p.kind IN ('html','cartridge','jam-html','jam-cartridge') THEN p.author END) uploaders,
+ COUNT(DISTINCT CASE WHEN p.kind IN ('html','zip','cartridge','jam-html','jam-zip','jam-cartridge') THEN p.author END) uploaders,
  COUNT(p.id) games,COUNT(DISTINCT CASE WHEN p.played THEN p.author END) creators_with_players
  FROM creators c LEFT JOIN published p ON p.author=c.name WHERE c.name NOT IN ('bitcade_jam','bitcade_mail_qa') GROUP BY c.source`),
     );

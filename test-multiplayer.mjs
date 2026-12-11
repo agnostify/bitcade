@@ -277,13 +277,14 @@ try {
   let game = 2;
   if (file) {
     await a.goto(origin + "/#Create", { waitUntil: "networkidle" });
-    await button(a, "Upload HTML").click();
-    await a.locator("[type=file]").setInputFiles({
+    await button(a, "Upload").click();
+    await a.getByLabel("Game file", { exact: true }).setInputFiles({
       name: "Joy.html",
       mimeType: "text/html",
       buffer: Buffer.from(html),
     });
     await a.getByLabel("Description and controls").fill("Tap for points");
+    await a.locator(".options > summary").click();
     await expect(a.locator(".playOptions input").first()).toBeChecked();
     await button(a, "Preview").click();
     await a.frameLocator("iframe").locator("button").click();

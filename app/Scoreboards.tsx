@@ -105,7 +105,9 @@ export function Preview({
         {points !== undefined
           ? "Score received · " + points
           : game.html
-            ? "Waiting for a score from your game…"
+            ? game.html.includes("bitcade:score")
+              ? "Waiting for a score from your game…"
+              : "Try your game before publishing."
             : "Play to test scoring."}
       </p>
     </>

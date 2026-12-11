@@ -1,3 +1,5 @@
+import { gameLink, maxGameSize, maxCoverLength, imagePrefix } from "../listing";
+import sharp from "sharp";
 import { scrypt, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { NextRequest, NextResponse } from "next/server";
@@ -287,9 +289,18 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
       const { world, mode, speed } = b,
         title = read("title"),
         description = read("description"),
-        html = read("html");
+        html = read("html"),
+        link = gameLink(read("link"));
       if (
-        (!uploads && html) ||
+        (b.link !== undefined && b.link !== "" && !link) ||
+        (link && html) ||
+        (b.kind === "link" && !link) ||
+        (["html", "zip"].includes(read("kind")) && !html)
+      )
+        return fail("Choose a web game or enter a valid https:// link.");
+      let cover = "";
+      if (
+        (!uploads && (html || link)) ||
         !title ||
         title.length > 40 ||
         !description ||
@@ -301,10 +312,27 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         Number(mode) > 2 ||
         Number(speed) < 1 ||
         Number(speed) > 5 ||
-        Buffer.byteLength(html) > 1000000 ||
+        Buffer.byteLength(html) > maxGameSize ||
         html.includes("\0")
       )
         return fail("Check the game details and file size.");
+      if (b.cover !== undefined && b.cover !== "") {
+        const image = read("cover");
+        if (image.length > maxCoverLength || !image.startsWith(imagePrefix))
+          return fail("Choose a smaller cover image.");
+        try {
+          const data = Buffer.from(image.slice(imagePrefix.length), "base64");
+          if (data[0] !== 255 || data[1] !== 216 || data[2] !== 255)
+            throw Error();
+          const jpg = await sharp(data, { limitInputPixels: 640 * 360 })
+            .resize(640, 360)
+            .jpeg({ quality: 84 })
+            .toBuffer();
+          cover = jpg.toString("base64");
+        } catch {
+          return fail("Choose a different cover image.");
+        }
+      }
       id = await publishGame(
         [
           title,
@@ -313,39 +341,47 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
           Number(world),
           Number(mode),
           Number(speed),
-          html,
+          // Older arcade clients use empty HTML to identify Studio games.
+          link
+            ? "<p>Open the game page in the latest Bitcade to follow this link.</p>"
+            : html,
         ],
         (b.jam === true ? "jam-" : "") +
-          (html
-            ? "html"
-            : read("kind") === "cartridge"
-              ? "cartridge"
-              : "studio"),
+          (link
+            ? "link"
+            : html
+              ? read("kind") === "zip"
+                ? "zip"
+                : "html"
+              : read("kind") === "cartridge"
+                ? "cartridge"
+                : "studio"),
         {
-          boards: typeof b.boards === "boolean" ? b.boards : !html,
-          duels: typeof b.duels === "boolean" ? b.duels : !html,
+          boards: !link && (typeof b.boards === "boolean" ? b.boards : !html),
+          duels: !link && (typeof b.duels === "boolean" ? b.duels : !html),
         },
+        link,
+        cover,
       );
     } else {
       id = Number(b.id);
-      if (
-        !Number.isSafeInteger(id) ||
-        id < 1 ||
-        id > 2147483647 ||
-        !(await shareRead("visible:" + id, () =>
-          first(`SELECT id FROM games g WHERE id=? AND ${visible}`, id),
-        ))
-      )
-        return fail("Game not found.", 404);
+      const current =
+        Number.isSafeInteger(id) &&
+        id > 0 &&
+        id <= 2147483647 &&
+        (await shareRead("visible:" + id, () =>
+          first(
+            `SELECT id, author, COALESCE(l.link,'') AS link FROM games g LEFT JOIN listings l ON l.game=g.id WHERE id=? AND ${visible}`,
+            id,
+          ),
+        ));
+      if (!current) return fail("Game not found.", 404);
       if (action === "settings") {
         if (
           typeof b.boards !== "boolean" ||
           typeof b.duels !== "boolean" ||
-          !(await first(
-            "SELECT 1 FROM games WHERE id=? AND author=?",
-            id,
-            user,
-          ))
+          current.link ||
+          current.author !== user
         )
           return fail("Only the creator can change these settings.", 403);
         await query(
@@ -376,8 +412,10 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
           user,
           Date.now(),
         );
-      } else if (action === "play") {
-        if (user)
+      } else if (action === "play" || action === "visit") {
+        if (!current.link && action === "visit")
+          return fail("Open this game in Bitcade.");
+        if (user && !!current.link === (action === "visit"))
           await query(
             "INSERT INTO plays VALUES(?,?,?) ON CONFLICT(game,name) DO UPDATE SET played=excluded.played",
             id,
@@ -425,11 +463,12 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
   }
   const catalog = () =>
     query(
-      `SELECT id,title,description,author,world,mode,speed,${capabilities},CASE WHEN EXISTS(SELECT 1 FROM releases WHERE game=g.id AND kind LIKE 'jam-%') THEN 1 ELSE 0 END jam,CASE WHEN html!='' THEN 1 ELSE 0 END uploaded,
+      `SELECT id,title,description,author,world,mode,speed,${capabilities},CASE WHEN EXISTS(SELECT 1 FROM releases WHERE game=g.id AND kind LIKE 'jam-%') THEN 1 ELSE 0 END jam,CASE WHEN html!='' AND COALESCE(l.link,'')='' THEN 1 ELSE 0 END uploaded,
+ COALESCE(l.link,'') AS link, CASE WHEN l.cover<>'' THEN 1 ELSE 0 END AS "customCover",
  CAST((SELECT count(*) FROM plays WHERE game=g.id AND played>?) AS INTEGER) players,
  CAST((SELECT count(*) FROM likes WHERE game=g.id) AS INTEGER) likes,
  CASE WHEN EXISTS(SELECT 1 FROM likes WHERE game=g.id AND name=?) THEN 1 ELSE 0 END liked,
- CAST((SELECT count(*) FROM posts p WHERE game=g.id AND ${visiblePost}) AS INTEGER) comments FROM games g WHERE ${visible} ORDER BY id DESC`,
+ CAST((SELECT count(*) FROM posts p WHERE game=g.id AND ${visiblePost}) AS INTEGER) comments FROM games g LEFT JOIN listings l ON l.game=g.id WHERE ${visible} ORDER BY id DESC`,
       Date.now() - 604800000,
       user,
     );

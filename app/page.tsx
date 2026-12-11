@@ -27,8 +27,17 @@ import {
   Link2,
   Download,
 } from "lucide-react";
-import { Game, State, modes, worlds, starters } from "./games";
+import {
+  Game,
+  State,
+  modes,
+  worlds,
+  starters,
+  coverURL,
+  gameLabel,
+} from "./games";
 import { arcadeFetch } from "./load.mjs";
+import { UploadGame } from "./UploadGame";
 import { Arena } from "./Arena";
 import { PlayOptions, Preview } from "./Scoreboards";
 import { codePattern } from "./competition";
@@ -126,14 +135,11 @@ export default function Arcade() {
     [preview, test] = useState(false),
     [prompt, idea] = useState(""),
     [notice, tell] = useState(""),
-    [file, upload] = useState(false);
+    [method, choose] = useState<"upload" | "link" | "studio">("upload");
+  const creation = s.uploads ? method : "studio";
   const [studioFeatures, setStudioFeatures] = useState({
     boards: true,
     duels: true,
-  });
-  const [uploadFeatures, setUploadFeatures] = useState({
-    boards: false,
-    duels: false,
   });
   const [address, addressTo] = useState("");
   const [mailNotice, mailTell] = useState("");
@@ -141,7 +147,6 @@ export default function Arcade() {
   const [imported, importGame] = useState(false);
   const [copyLabel, setCopy] = useState("Copy game link");
   const requested = useRef(0);
-  const selection = useRef(0);
   const source = useRef("direct");
   async function copyGame(id: number) {
     const link = location.origin + "/?src=share#game/" + id;
@@ -205,7 +210,7 @@ export default function Arcade() {
       edit({ title, description, mode, world, speed, html: "" });
       setStudioFeatures({ boards: boards !== false, duels: duels !== false });
       importGame(true);
-      upload(false);
+      choose("studio");
       test(true);
       warn("");
     } catch {
@@ -227,7 +232,13 @@ export default function Arcade() {
           sort === 1 ? b.id - a.id : b.likes - a.likes || b.id - a.id,
         )
   ).filter((g) =>
-    (g.title + " " + g.author + " " + (g.uploaded ? "HTML" : modes[g.mode]))
+    (
+      g.title +
+      " " +
+      g.author +
+      " " +
+      (gameLabel(g) + (g.uploaded ? " HTML ZIP" : ""))
+    )
       .toLowerCase()
       .includes(q.toLowerCase()),
   );
@@ -256,7 +267,7 @@ export default function Arcade() {
       setCopy("Copy game link");
       const path = location.hash.slice(1) || "Discover";
       go(path);
-      if (path === "Jam") upload(false);
+      if (path === "Jam" || path === "Create") choose("upload");
       search("");
       play(false);
       to(0);
@@ -274,7 +285,11 @@ export default function Arcade() {
             (location.hash.slice(1) || "Discover") === path
           ) {
             set(v);
-            play(launch && !!v.id);
+            play(
+              launch &&
+                !!v.id &&
+                !v.games.find((g: Game) => g.id === v.id)?.link,
+            );
           }
         })
         .catch((e) => {
@@ -292,6 +307,10 @@ export default function Arcade() {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
+  useEffect(() => {
+    if (notice.startsWith("Published") && !loading)
+      document.getElementById("publishedGame")?.focus({ preventScroll: true });
+  }, [notice, loading]);
   function open(g: Game, launch = false) {
     location.hash = "game/" + g.id + (launch ? "/play" : "");
   }
@@ -369,14 +388,13 @@ export default function Arcade() {
       if (action === "publish") {
         edit(draft);
         setStudioFeatures({ boards: true, duels: true });
-        setUploadFeatures({ boards: false, duels: false });
         importGame(false);
         idea("");
-        upload(false);
+        choose("upload");
         location.hash = "game/" + v.id;
         setTimeout(() => {
           if (location.hash === "#game/" + v.id)
-            tell("Published! +100 XP earned");
+            tell("Published! You earned 100 XP.");
         }, 180);
       }
       if (action === "logout") location.hash = "Discover";
@@ -397,7 +415,7 @@ export default function Arcade() {
     );
   }
   const cover = (g: Game) => (
-    <img className="cover" alt="" src={"/" + g.world + ".png"} />
+    <img className="cover" alt="" src={coverURL(g)} loading="lazy" />
   );
   const stats = (g: Game) => (
     <span className="stats">
@@ -421,7 +439,12 @@ export default function Arcade() {
           </a>
         )}
       </div>
-      <p>Unique players · Last 7 days</p>
+      <p>
+        {ranked.some((g) => g.link)
+          ? "Players and link visitors"
+          : "Unique players"}{" "}
+        · Last 7 days
+      </p>
       {ranked.slice(0, full ? undefined : 5).map((g, i) => (
         <button key={g.id} className="rank" onClick={() => open(g)}>
           <b>{i + 1}</b>
@@ -511,8 +534,9 @@ export default function Arcade() {
             />
           </label>
           <a className="create" href="#Create">
-            <Plus />
-            Create<span> game</span>
+            {s.uploads ? <Upload /> : <Plus />}
+            {s.uploads ? "Upload" : "Create"}
+            <span> game</span>
           </a>
           {s.user ? (
             <a className="primary" href="#Profile">
@@ -531,7 +555,11 @@ export default function Arcade() {
         </nav>
       </header>
       <main>
-        {error && !auth && <p role="alert">{error}</p>}
+        {error &&
+          !auth &&
+          (!(page === "Create" || page === "Jam") || creation === "studio") && (
+            <p role="alert">{error}</p>
+          )}
         {page === "Discover" ? (
           <>
             {!q && (
@@ -634,7 +662,7 @@ export default function Arcade() {
                       <div className="pic">
                         {cover(g)}
                         <span>
-                          {g.uploaded ? "HTML" : modes[g.mode]}
+                          {gameLabel(g)}
                           {!!g.duels && " · 1v1"}
                         </span>
                       </div>
@@ -682,7 +710,7 @@ export default function Arcade() {
               </p>
             )}
             <a className="primary" href="#Create">
-              Create game
+              {s.uploads ? "Upload game" : "Create game"}
             </a>{" "}
             <button onClick={() => run("logout")}>Log out</button>
             {s.games
@@ -695,19 +723,14 @@ export default function Arcade() {
               ))}
           </section>
         ) : page === "Create" || page === "Jam" ? (
-          <section className="narrow">
-            <div className="row">
-              <h2>
-                <Gamepad2 />
-                {page === "Jam" ? "One Button Jam" : "Create game"}
-              </h2>
-              <span className="badge">+100 XP</span>
+          <section className="creator">
+            <div className="row creatorTitle">
+              <h2>{page === "Jam" ? "One Button Jam" : "Add your game"}</h2>
+              <span className="reward">
+                <Star fill="currentColor" />
+                +100 XP<span> when you publish</span>
+              </span>
             </div>
-            <p>
-              {!s.uploads
-                ? "Make a game here or import a Bitcade file."
-                : "Build a game here or upload a self-contained HTML file."}
-            </p>
             {page === "Jam" && (
               <div className="challenge">
                 <strong>One control. One more try.</strong>
@@ -745,201 +768,218 @@ export default function Arcade() {
                 )}
               </div>
             )}
-            <div className="tabs">
-              <button
-                className={!file ? "selected" : ""}
-                onClick={() => {
-                  upload(false);
-                  test(false);
-                }}
-              >
-                <Wand2 />
-                Studio
-              </button>
-              {s.uploads && (
-                <button
-                  className={file ? "selected" : ""}
-                  onClick={() => {
-                    upload(true);
-                    test(false);
-                  }}
-                >
-                  <Upload />
-                  Upload HTML
-                </button>
-              )}
-            </div>
-            {!file && (
-              <details>
-                <summary>Import or export a Bitcade game</summary>
-                <label>
-                  Import a .bitcade.json file
-                  <input
-                    type="file"
-                    accept=".json"
-                    aria-label="Import Bitcade game"
-                    onChange={(e) => openDraft(e.target.files?.[0])}
-                  />
-                </label>
-                <button type="button" onClick={saveDraft}>
-                  <Download />
-                  Export game
-                </button>
-              </details>
-            )}
-            {!file && s.ai && (
-              <div className="prompt">
-                <input
-                  aria-label="Game idea"
-                  value={prompt}
-                  onChange={(e) => idea(e.target.value)}
-                  placeholder="Describe a game, like a fast ocean chase"
-                  maxLength={500}
-                />
-                <button
-                  disabled={!prompt.trim() || busy}
-                  onClick={() => member() && run("generate", { prompt })}
-                >
-                  <Wand2 />
-                  {busy ? "Working…" : "Generate with AI"}
-                </button>
-              </div>
-            )}
-            {file && (
-              <label>
-                Single .html file up to 1 MB. Include every asset in the file.
-                External requests and storage are restricted.
-                <input
-                  type="file"
-                  accept=".html,.htm"
-                  onChange={async (e) => {
-                    const version = ++selection.current;
-                    const f = e.target.files?.[0];
-                    test(false);
-                    edit((prev) => ({ ...prev, html: "" }));
-                    if (!f || f.size > 1000000) {
-                      edit({ ...d, html: "" });
-                      warn("Choose a file up to 1 MB.");
-                      return;
-                    }
-                    warn("");
-                    const html = await f.text();
-                    if (selection.current === version) {
-                      const builtIn = html.includes("bitcade:score");
-                      setUploadFeatures({ boards: builtIn, duels: builtIn });
-                      edit((prev) => ({
-                        ...prev,
-                        html,
-                        title:
-                          prev.title ||
-                          f.name.replace(/\.html?$/i, "").slice(0, 40),
-                      }));
-                    }
-                  }}
-                />
-              </label>
-            )}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (member())
-                  run("publish", {
-                    ...d,
-                    ...(file ? uploadFeatures : studioFeatures),
-                    jam: page === "Jam",
-                    kind: imported ? "cartridge" : "studio",
-                    html: file ? d.html : "",
-                  });
-              }}
-            >
-              <label>
-                Game title
-                <input
-                  required
-                  maxLength={40}
-                  value={d.title}
-                  onChange={(e) => edit({ ...d, title: e.target.value })}
-                />
-              </label>
-              <label>
-                Description and controls
-                <textarea
-                  required
-                  maxLength={200}
-                  value={d.description}
-                  onChange={(e) => edit({ ...d, description: e.target.value })}
-                />
-              </label>
-              <label>Cover world</label>
-              <div className="worlds">
-                {worlds.map((t, i) => (
-                  <button
-                    type="button"
-                    key={t}
-                    aria-label={t}
-                    aria-pressed={i === d.world}
-                    onClick={() => edit({ ...d, world: i })}
+            {loading ? (
+              <p role="status">Opening the editor…</p>
+            ) : (
+              <>
+                {s.uploads && (
+                  <div
+                    className="methods"
+                    role="group"
+                    aria-label="How to add your game"
                   >
-                    <img className="cover" src={"/" + i + ".png"} alt="" />
-                    {d.world === i && <Check />}
-                  </button>
-                ))}
-              </div>
-              {!file && (
-                <div className="row">
-                  <label>
-                    Gameplay
-                    <select
-                      value={d.mode}
-                      onChange={(e) => edit({ ...d, mode: +e.target.value })}
+                    {(["upload", "link", "studio"] as const).map((method) => (
+                      <button
+                        key={method}
+                        aria-pressed={method === creation}
+                        disabled={busy}
+                        onClick={() => {
+                          choose(method);
+                          test(false);
+                          warn("");
+                        }}
+                      >
+                        {method === "upload" ? (
+                          <>
+                            <Upload />
+                            Upload
+                          </>
+                        ) : method === "link" ? (
+                          <>
+                            <Link2 />
+                            Link
+                          </>
+                        ) : (
+                          <>
+                            <Wand2 />
+                            Studio
+                          </>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {s.uploads && (
+                  <UploadGame
+                    source={creation}
+                    user={s.user}
+                    busy={busy}
+                    error={auth ? "" : error}
+                    clearError={() => warn("")}
+                    publish={(data) =>
+                      member() &&
+                      run("publish", { ...data, jam: page === "Jam" })
+                    }
+                  />
+                )}
+                {creation === "studio" && (
+                  <div className="studio">
+                    <p>
+                      Build a game here. Pick a background, a way to play and a
+                      speed.
+                    </p>
+                    <details>
+                      <summary>Import or export a Bitcade game</summary>
+                      <label>
+                        Import a .bitcade.json file
+                        <input
+                          type="file"
+                          accept=".json"
+                          aria-label="Import Bitcade game"
+                          onChange={(e) => openDraft(e.target.files?.[0])}
+                        />
+                      </label>
+                      <button type="button" onClick={saveDraft}>
+                        <Download />
+                        Export game
+                      </button>
+                    </details>
+                    {s.ai && (
+                      <div className="prompt">
+                        <input
+                          aria-label="Game idea"
+                          value={prompt}
+                          onChange={(e) => idea(e.target.value)}
+                          placeholder="Describe a game, like a fast ocean chase"
+                          maxLength={500}
+                        />
+                        <button
+                          disabled={!prompt.trim() || busy}
+                          onClick={() =>
+                            member() && run("generate", { prompt })
+                          }
+                        >
+                          <Wand2 />
+                          {busy ? "Working…" : "Generate with AI"}
+                        </button>
+                      </div>
+                    )}
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (member())
+                          run("publish", {
+                            ...d,
+                            ...studioFeatures,
+                            jam: page === "Jam",
+                            kind: imported ? "cartridge" : "studio",
+                            html: "",
+                          });
+                      }}
                     >
-                      {modes.map((m, i) => (
-                        <option value={i} key={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    Speed · {d.speed}
-                    <input
-                      type="range"
-                      min="1"
-                      max="5"
-                      value={d.speed}
-                      onChange={(e) => edit({ ...d, speed: +e.target.value })}
-                    />
-                  </label>
-                </div>
-              )}
-              <PlayOptions
-                upload={file}
-                options={file ? uploadFeatures : studioFeatures}
-                onChange={file ? setUploadFeatures : setStudioFeatures}
-              />
-              <p className="fine">
-                Only publish work you can share. Your game file, handle and
-                comments will be public. Keep personal information out of them.
-              </p>
-              {preview && <Preview game={{ ...d, html: file ? d.html : "" }} />}
-              <div className="actions">
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={file && !d.html}
-                  onClick={() => test(!preview)}
-                >
-                  {preview ? "Close preview" : "Preview"}
-                </button>
-                <button
-                  className="primary"
-                  disabled={busy || (file && !d.html)}
-                >
-                  <Upload />
-                  Publish game
-                </button>
-              </div>
-            </form>
+                      <label>
+                        Game title
+                        <input
+                          required
+                          maxLength={40}
+                          value={d.title}
+                          onChange={(e) =>
+                            edit({ ...d, title: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Description and controls
+                        <textarea
+                          required
+                          maxLength={200}
+                          value={d.description}
+                          onChange={(e) =>
+                            edit({ ...d, description: e.target.value })
+                          }
+                        />
+                      </label>
+                      <h3>Game background</h3>
+                      <p className="helper">
+                        Players see this picture in the arcade and behind the
+                        action.
+                      </p>
+                      <div className="worlds">
+                        {worlds.map((t, i) => (
+                          <button
+                            type="button"
+                            key={t}
+                            aria-label={t}
+                            aria-pressed={i === d.world}
+                            onClick={() => edit({ ...d, world: i })}
+                          >
+                            <img
+                              className="cover"
+                              src={"/" + i + ".png"}
+                              alt=""
+                            />
+                            {d.world === i && <Check />}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="row">
+                        <label>
+                          Gameplay
+                          <select
+                            value={d.mode}
+                            onChange={(e) =>
+                              edit({ ...d, mode: +e.target.value })
+                            }
+                          >
+                            {modes.map((m, i) => (
+                              <option value={i} key={m}>
+                                {m}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          Speed · {d.speed}
+                          <input
+                            type="range"
+                            min="1"
+                            max="5"
+                            value={d.speed}
+                            onChange={(e) =>
+                              edit({ ...d, speed: +e.target.value })
+                            }
+                          />
+                        </label>
+                      </div>
+                      <PlayOptions
+                        upload={false}
+                        options={studioFeatures}
+                        onChange={setStudioFeatures}
+                      />
+                      <p className="fine">
+                        Only publish work you can share. Your game file, handle
+                        and comments will be public. Keep personal information
+                        out of them.
+                      </p>
+                      {preview && <Preview game={d} />}
+                      <div className="actions">
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => test(!preview)}
+                        >
+                          {preview ? "Close preview" : "Preview"}
+                        </button>
+                        <button className="primary" disabled={busy}>
+                          <Upload />
+                          Publish game
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                )}
+              </>
+            )}
           </section>
         ) : !loading && game ? (
           <section className="narrow">
@@ -948,12 +988,22 @@ export default function Arcade() {
               Discover
             </a>
             {notice && (
-              <p role="status" className="badge">
+              <p
+                role="status"
+                className={
+                  notice.startsWith("Published") ? "rewardWon" : "badge"
+                }
+              >
+                {notice.startsWith("Published") && (
+                  <Star fill="currentColor" aria-hidden />
+                )}
                 {notice}
               </p>
             )}
             <div className="row">
-              <h2>{game.title}</h2>
+              <h2 tabIndex={-1} id="publishedGame">
+                {game.title}
+              </h2>
               <button onClick={() => copyGame(game.id)}>
                 <Link2 />
                 {copyLabel}
@@ -964,8 +1014,8 @@ export default function Arcade() {
             </p>
             {!!game.uploaded && (
               <small>
-                Community HTML game. Never enter passwords or personal
-                information in the player.
+                Community game. Never enter passwords or personal information in
+                the player.
               </small>
             )}
             {!!game.jam && (
@@ -974,25 +1024,46 @@ export default function Arcade() {
                 Enter the One Button Jam
               </a>
             )}
-            <Arena
-              key={game.id + ":" + page}
-              game={game}
-              user={s.user}
-              html={s.html}
-              playing={playing}
-              busy={busy}
-              invite={
-                page.split("/")[2] === "duel" &&
-                codePattern.test(page.split("/")[3])
-                  ? page.split("/")[3]
-                  : ""
-              }
-              launch={() => run("play")}
-              loadFile={() => publicGame(game.id)}
-              stop={() => play(false)}
-              member={member}
-              save={(opts) => run("settings", opts)}
-            />
+            {game.link ? (
+              <div className="externalGame">
+                {cover(game)}
+                <p>
+                  This game opens outside Bitcade on{" "}
+                  <b>{new URL(game.link).host}</b>.
+                </p>
+                <a
+                  href={game.link}
+                  target="_blank"
+                  rel="noopener noreferrer nofollow ugc"
+                  className="primary"
+                  onClick={() => {
+                    if (s.user) void run("visit", { id: game.id });
+                  }}
+                >
+                  Open game page <ArrowUpRight />
+                </a>
+              </div>
+            ) : (
+              <Arena
+                key={game.id + ":" + page}
+                game={game}
+                user={s.user}
+                html={s.html}
+                playing={playing}
+                busy={busy}
+                invite={
+                  page.split("/")[2] === "duel" &&
+                  codePattern.test(page.split("/")[3])
+                    ? page.split("/")[3]
+                    : ""
+                }
+                launch={() => run("play")}
+                loadFile={() => publicGame(game.id)}
+                stop={() => play(false)}
+                member={member}
+                save={(opts) => run("settings", opts)}
+              />
+            )}
             <div className="row">
               <button
                 className={game.liked ? "active" : ""}
@@ -1001,7 +1072,14 @@ export default function Arcade() {
                 <Heart fill={game.liked ? "currentColor" : "none"} />
                 {game.likes} likes
               </button>
-              {game.players} weekly {game.players === 1 ? "player" : "players"}
+              {game.players} weekly{" "}
+              {game.link
+                ? game.players === 1
+                  ? "visitor"
+                  : "visitors"
+                : game.players === 1
+                  ? "player"
+                  : "players"}
               {game.id > worlds.length && (
                 <button onClick={() => member() && run("report")}>
                   Report game

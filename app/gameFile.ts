@@ -1,0 +1,235 @@
+import { maxGameSize, maxCoverLength } from "./listing";
+
+const large = "The game needs more than 1 MB. Use Link to share its game page.";
+const dynamic =
+  "This game loads extra files while you play. Use Link to share the hosted game.";
+const broken =
+  "We couldn’t read that ZIP. Export a web build with index.html and try again.";
+const media: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+  avif: "image/avif",
+  ico: "image/x-icon",
+  wav: "audio/wav",
+  mp3: "audio/mpeg",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  woff: "font/woff",
+  woff2: "font/woff2",
+  ttf: "font/ttf",
+  otf: "font/otf",
+};
+const decoder = new TextDecoder("utf-8", { fatal: true });
+function decode(bytes: Uint8Array) {
+  try {
+    return decoder.decode(bytes);
+  } catch {
+    throw Error("Save your HTML, scripts and styles as UTF-8 text.");
+  }
+}
+
+async function unpack(file: File) {
+  const { unzipSync } = await import("fflate");
+  const names = new Set<string>();
+  let bytes = 0,
+    entries = 0;
+  try {
+    const archive = unzipSync(new Uint8Array(await file.arrayBuffer()), {
+      filter({ name, originalSize, size, compression }) {
+        if (++entries > 128)
+          throw Error("Use a ZIP with up to 128 entries, or share a link.");
+        if (
+          !Number.isSafeInteger(originalSize) ||
+          originalSize < 0 ||
+          (!compression && size !== originalSize)
+        )
+          throw Error(broken);
+        bytes += originalSize;
+        if (bytes > maxGameSize) throw Error(large);
+        if (
+          name.endsWith("/") ||
+          /(^|\/)(__MACOSX|\.DS_Store|\._[^/]*)(\/|$)/.test(name)
+        )
+          return false;
+        if (
+          name.startsWith("/") ||
+          name.includes("\\") ||
+          /(^|\/)\.\.?($|\/)/.test(name) ||
+          names.has(name)
+        )
+          throw Error(broken);
+        names.add(name);
+        return true;
+      },
+    });
+    return new Map(Object.entries(archive));
+  } catch (e) {
+    if (
+      e instanceof Error &&
+      !("code" in e) &&
+      (e.message === large || e.message.startsWith("Use a ZIP"))
+    )
+      throw e;
+    throw Error(broken);
+  }
+}
+
+// Read a detached document. Only the existing sandbox may execute the result.
+// A small static web export becomes the same single HTML file as a direct upload.
+function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
+  const used = new Set([index]);
+  const root = "https://bundle.invalid/";
+  let remaining = maxGameSize;
+  function source(ref: string, from: string) {
+    let name = "";
+    try {
+      const url = new URL(
+        ref,
+        root + from.split("/").map(encodeURIComponent).join("/"),
+      );
+      if (url.origin !== root.slice(0, -1)) throw Error();
+      name = decodeURIComponent(url.pathname.slice(1));
+    } catch {
+      throw Error(dynamic);
+    }
+    const data = files.get(name);
+    if (!data)
+      throw Error(
+        "Missing file “" +
+          name.slice(0, 90) +
+          "”. Add it to your ZIP or use Link.",
+      );
+    remaining -= data.length;
+    if (remaining < 0) throw Error(large);
+    used.add(name);
+    return { data, name };
+  }
+  function asset(ref: string, from: string) {
+    if (/^(data:|#)/i.test(ref)) return ref;
+    const { data, name } = source(ref, from);
+    const type = media[name.split(".").pop()!.toLowerCase()];
+    if (!type) throw Error(dynamic);
+    let binary = "";
+    for (let i = 0; i < data.length; i += 8192)
+      binary += String.fromCharCode(...data.subarray(i, i + 8192));
+    return "data:" + type + ";base64," + btoa(binary);
+  }
+  function css(text: string, from: string) {
+    if (/@import\b/i.test(text)) throw Error(dynamic);
+    return text
+      .replace(
+        /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi,
+        (_, quote, ref) => 'url("' + asset(ref.trim(), from) + '")',
+      )
+      .replace(/<\/style/gi, "<\\/style");
+  }
+  for (const el of doc.querySelectorAll("style"))
+    el.textContent = css(el.textContent || "", index);
+  for (const el of doc.querySelectorAll("[style]"))
+    el.setAttribute("style", css(el.getAttribute("style")!, index));
+  for (const el of doc.querySelectorAll('link[rel~="stylesheet"][href]')) {
+    const { data, name } = source(el.getAttribute("href")!, index);
+    const tag = doc.createElement("style");
+    tag.media = el.getAttribute("media") || "all";
+    tag.textContent = css(decode(data), name);
+    el.replaceWith(tag);
+  }
+  for (const el of doc.querySelectorAll("script[src]")) {
+    const { data } = source(el.getAttribute("src")!, index);
+    el.removeAttribute("src");
+    el.textContent = decode(data).replace(/<\/script/gi, "<\\/script");
+    if (el.hasAttribute("defer")) doc.body.append(el);
+  }
+  for (const el of doc.querySelectorAll(
+    "img[src],source[src],audio[src],video[src],input[type=image][src]",
+  ))
+    el.setAttribute("src", asset(el.getAttribute("src")!, index));
+  for (const el of doc.querySelectorAll("video[poster]"))
+    el.setAttribute("poster", asset(el.getAttribute("poster")!, index));
+  if (
+    [...files.keys()].some(
+      (name) => !used.has(name) && !/\.(txt|md|map)$/i.test(name),
+    )
+  )
+    throw Error(dynamic);
+  return "<!doctype html>\n" + doc.documentElement.outerHTML;
+}
+
+export async function readGame(file: File) {
+  const zip = /\.zip$/i.test(file.name);
+  if (!zip && !/\.html?$/i.test(file.name))
+    throw Error("Choose an HTML file or ZIP. For other formats, use Link.");
+  if (file.size > maxGameSize) throw Error(large);
+  const files = zip ? await unpack(file) : null;
+  const entries = files
+    ? [...files.keys()].filter((n) => /(^|\/)index\.html?$/i.test(n))
+    : [];
+  if (zip && entries.length !== 1)
+    throw Error(
+      "Include one index.html in the ZIP so we know which page starts your game.",
+    );
+  let html = decode(
+    files ? files.get(entries[0])! : new Uint8Array(await file.arrayBuffer()),
+  ).trim();
+  if (!/<[a-z][^>]*>/i.test(html) || html.includes("\0"))
+    throw Error(
+      "This file looks empty or incomplete. Choose a playable HTML game.",
+    );
+  const doc = document.implementation.createHTMLDocument("");
+  doc.documentElement.innerHTML = html;
+  if (files) html = bundle(doc, files, entries[0]);
+  if (
+    doc.querySelector(
+      "script[src], link[rel~=stylesheet][href], iframe[src], base[href], [srcset]",
+    ) ||
+    [
+      ...doc.querySelectorAll("img[src],video[src],audio[src],source[src]"),
+    ].some((el) => !/^data:/i.test(el.getAttribute("src")!))
+  )
+    throw Error(
+      files
+        ? dynamic
+        : "This page needs other files. ZIP them with index.html or use Link.",
+    );
+  if (new Blob([html]).size > maxGameSize) throw Error(large);
+  const raw = file.name.replace(/\.(zip|html?)$/i, "").replace(/[_-]+/g, " ");
+  const title = (doc.title.trim() || (/^index$/i.test(raw) ? "" : raw)).slice(
+    0,
+    40,
+  );
+  return { name: file.name, html, title, kind: zip ? "zip" : "html" };
+}
+
+export async function readCover(file: File) {
+  if (
+    !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+    file.size > 10_000_000
+  )
+    throw Error("Choose a JPG, PNG or WebP image up to 10 MB.");
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 360;
+    const scale = Math.max(640 / image.width, 360 / image.height);
+    const w = image.width * scale,
+      h = image.height * scale;
+    canvas
+      .getContext("2d")!
+      .drawImage(image, (640 - w) / 2, (360 - h) / 2, w, h);
+    for (const quality of [0.9, 0.75, 0.55]) {
+      const url = canvas.toDataURL("image/jpeg", quality);
+      if (url.startsWith("data:image/jpeg;") && url.length <= maxCoverLength)
+        return url;
+    }
+    throw Error("Try a smaller image.");
+  } finally {
+    image.close();
+  }
+}

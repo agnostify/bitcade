@@ -19,11 +19,17 @@ Open http://127.0.0.1:3218 and choose Sign up. Accounts use a handle and passwor
 
 ## Make a game
 
-Choose Create game. Studio lets you pick one of six worlds, jump, dodge or catch mechanics and five starting speeds. Try Preview before publishing. To enable AI in Studio, run Ollama on the same machine and set BITCADE_MODEL to an installed model name before starting the app. The local model translates the prompt into editable settings, title and instructions. It does not write or execute arbitrary code. Without a model the manual editor still works.
+Choose Upload game, then Studio. Studio lets you pick one of six worlds, jump, dodge or catch mechanics and five starting speeds. Try Preview before publishing. To enable AI in Studio, run Ollama on the same machine and set BITCADE_MODEL to an installed model name before starting the app. The local model translates the prompt into editable settings, title and instructions. It does not write or execute arbitrary code. Without a model the manual editor still works.
 
-For a custom game use Upload HTML. Package all scripts, styles and media in one HTML file up to 1,000,000 bytes. The game runs in a sandboxed iframe with inline scripts enabled. External resources, storage and network APIs are restricted. Use a responsive canvas or page and include touch controls. Only upload work you have the right to share.
+## Upload a game or share a link
 
-The leaderboard counts distinct signed-in accounts that launched each game over the past seven days. Guests can play. Ties use likes, then the oldest game. The Discover carousel features the six built-in games. Newest includes every published game.
+Choose Upload and drop in a self-contained HTML file or a ZIP. The ZIP needs one index.html, either at the top level or inside a folder. Include the scripts, styles, images, fonts and sounds it references directly. Bitcade packs these files into one HTML page in your browser. The archive, extracted contents and finished page must each fit in 1 MB (1,000,000 bytes). A ZIP can have up to 128 entries.
+
+Choose Preview to play before publishing. Games run in an isolated frame with restricted network and storage access. Use Link for larger exports, WebAssembly, games that load files on demand, or games on a store. Paste an HTTPS game or store page. Players see the destination first and choose whether to open it in another tab. Bitcade scores and duels work only inside the arcade.
+
+You can add a JPG, PNG or WebP cover up to 10 MB or shuffle the supplied artwork. The preview shows the center crop. The cover appears in the arcade. It leaves the uploaded game unchanged. Only share work that you have the right to publish.
+
+The leaderboard counts distinct signed-in accounts that launched each game over the past seven days. For external games it counts signed-in visitors who open the link. Guests can play. Ties use likes, then the oldest game. The Discover carousel features the six built-in games. Newest includes every published game.
 
 ## Play a friend
 
@@ -52,7 +58,9 @@ npx playwright install chromium
 npm test
 ```
 
-After building, run `node test-multiplayer.mjs` to test a local two-browser HTML duel. Run `node test-multiplayer.mjs --postgres` for the Studio version using a disposable local PostgreSQL 16 database. The second command requires running Docker and a local `postgres:16-alpine` image. It does not pull an image. Add `--full` to play out the full clock. Both commands test an upgrade from the prior schema and use only test accounts.
+After building, run `node test-upload.mjs` for ZIP, cover, link and publish tests on SQLite. To exercise PostgreSQL and the isolated player locally, rebuild with `NEXT_PUBLIC_PLAYER_ORIGIN=https://bitcade-cartridge.vercel.app` and run `node test-upload.mjs --postgres`. It routes the two hostnames to local files and an isolated test server. Rebuild without that setting for the regular local tests.
+
+Run `node test-multiplayer.mjs` to test a local two-browser HTML duel. Run `node test-multiplayer.mjs --postgres` for the Studio version using a disposable local PostgreSQL 16 database. The second command requires running Docker and a local `postgres:16-alpine` image. It does not pull an image. Add `--full` to play out the full clock. Both commands test an upgrade from the prior schema and use only test accounts.
 
 The main arcade tests run a production server on port 3237 with a separate database under test-results. Set BITCADE_MODEL to include an actual local generation in the test. Run node art.mjs to regenerate the pixel art. Include a regression test for fixes and desktop and mobile screenshots for interface changes.
 
