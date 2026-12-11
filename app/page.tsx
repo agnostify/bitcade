@@ -29,7 +29,9 @@ import {
 } from "lucide-react";
 import { Game, State, modes, worlds, starters } from "./games";
 import { arcadeFetch } from "./load.mjs";
-import { Player } from "./Player";
+import { Arena } from "./Arena";
+import { PlayOptions, Preview } from "./Scoreboards";
+import { codePattern } from "./competition";
 const initial: State = {
   games: worlds.map((title, i) => ({
     id: i + 1,
@@ -125,6 +127,14 @@ export default function Arcade() {
     [prompt, idea] = useState(""),
     [notice, tell] = useState(""),
     [file, upload] = useState(false);
+  const [studioFeatures, setStudioFeatures] = useState({
+    boards: true,
+    duels: true,
+  });
+  const [uploadFeatures, setUploadFeatures] = useState({
+    boards: false,
+    duels: false,
+  });
   const [address, addressTo] = useState("");
   const [mailNotice, mailTell] = useState("");
   const [loading, loadingGame] = useState(true);
@@ -149,7 +159,15 @@ export default function Arcade() {
       new Blob(
         [
           JSON.stringify(
-            { format: "bitcade/1", title, description, mode, world, speed },
+            {
+              format: "bitcade/1",
+              title,
+              description,
+              mode,
+              world,
+              speed,
+              ...studioFeatures,
+            },
             null,
             2,
           ),
@@ -167,9 +185,8 @@ export default function Arcade() {
     if (!f) return;
     try {
       if (f.size > 16000) throw Error();
-      const { format, title, description, mode, world, speed } = JSON.parse(
-        await f.text(),
-      );
+      const { format, title, description, mode, world, speed, boards, duels } =
+        JSON.parse(await f.text());
       if (
         format !== "bitcade/1" ||
         typeof title !== "string" ||
@@ -186,6 +203,7 @@ export default function Arcade() {
       )
         throw Error();
       edit({ title, description, mode, world, speed, html: "" });
+      setStudioFeatures({ boards: boards !== false, duels: duels !== false });
       importGame(true);
       upload(false);
       test(true);
@@ -328,6 +346,7 @@ export default function Arcade() {
         return;
       }
       set(v);
+      if (action === "signup" || action === "login") play(false);
       if (action === "signup" && v.mailMessage) {
         addressTo(String((values as { email: string }).email));
         mailTell(v.mailMessage);
@@ -338,13 +357,19 @@ export default function Arcade() {
       sign("");
       form?.reset();
       if (action === "report") tell("Report received. Thank you.");
-      if (action === "play") play(true);
+      if (action === "play") {
+        play(true);
+        return true;
+      }
+      if (action === "settings") return true;
       if (action === "post") {
         to(0);
         topic(false);
       }
       if (action === "publish") {
         edit(draft);
+        setStudioFeatures({ boards: true, duels: true });
+        setUploadFeatures({ boards: false, duels: false });
         importGame(false);
         idea("");
         upload(false);
@@ -608,7 +633,10 @@ export default function Arcade() {
                     <button className="card" key={g.id} onClick={() => open(g)}>
                       <div className="pic">
                         {cover(g)}
-                        <span>{g.uploaded ? "HTML" : modes[g.mode]}</span>
+                        <span>
+                          {g.uploaded ? "HTML" : modes[g.mode]}
+                          {!!g.duels && " · 1v1"}
+                        </span>
                       </div>
                       <div className="info">
                         <strong>{g.title}</strong>
@@ -796,7 +824,9 @@ export default function Arcade() {
                     }
                     warn("");
                     const html = await f.text();
-                    if (selection.current === version)
+                    if (selection.current === version) {
+                      const builtIn = html.includes("bitcade:score");
+                      setUploadFeatures({ boards: builtIn, duels: builtIn });
                       edit((prev) => ({
                         ...prev,
                         html,
@@ -804,6 +834,7 @@ export default function Arcade() {
                           prev.title ||
                           f.name.replace(/\.html?$/i, "").slice(0, 40),
                       }));
+                    }
                   }}
                 />
               </label>
@@ -814,6 +845,7 @@ export default function Arcade() {
                 if (member())
                   run("publish", {
                     ...d,
+                    ...(file ? uploadFeatures : studioFeatures),
                     jam: page === "Jam",
                     kind: imported ? "cartridge" : "studio",
                     html: file ? d.html : "",
@@ -880,11 +912,16 @@ export default function Arcade() {
                   </label>
                 </div>
               )}
+              <PlayOptions
+                upload={file}
+                options={file ? uploadFeatures : studioFeatures}
+                onChange={file ? setUploadFeatures : setStudioFeatures}
+              />
               <p className="fine">
                 Only publish work you can share. Your game file, handle and
                 comments will be public. Keep personal information out of them.
               </p>
-              {preview && <Player {...d} html={file ? d.html : ""} />}
+              {preview && <Preview game={{ ...d, html: file ? d.html : "" }} />}
               <div className="actions">
                 <button
                   type="button"
@@ -937,17 +974,24 @@ export default function Arcade() {
                 Enter the One Button Jam
               </a>
             )}
-            {playing ? (
-              <Player {...game} html={s.html} />
-            ) : (
-              <button className="launch" onClick={() => run("play")}>
-                {cover(game)}
-                <span className="primary">
-                  <Play />
-                  Play now
-                </span>
-              </button>
-            )}
+            <Arena
+              key={game.id + ":" + page}
+              game={game}
+              user={s.user}
+              html={s.html}
+              playing={playing}
+              busy={busy}
+              invite={
+                page.split("/")[2] === "duel" &&
+                codePattern.test(page.split("/")[3])
+                  ? page.split("/")[3]
+                  : ""
+              }
+              launch={() => run("play")}
+              stop={() => play(false)}
+              member={member}
+              save={(opts) => run("settings", opts)}
+            />
             <div className="row">
               <button
                 className={game.liked ? "active" : ""}
@@ -956,9 +1000,6 @@ export default function Arcade() {
                 <Heart fill={game.liked ? "currentColor" : "none"} />
                 {game.likes} likes
               </button>
-              {playing && (
-                <button onClick={() => play(false)}>Stop game</button>
-              )}
               {game.players} weekly players
               {game.id > worlds.length && (
                 <button onClick={() => member() && run("report")}>

@@ -1,6 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import postgres from "postgres";
+import { isOriginalOrbit } from "./orbit";
+import type { Options } from "../competition";
 import { worlds, starters } from "../games";
 
 export const hosted =
@@ -30,6 +32,13 @@ CREATE TABLE IF NOT EXISTS mailboxes(name TEXT PRIMARY KEY,email TEXT UNIQUE NOT
 CREATE TABLE IF NOT EXISTS challenges(email TEXT,kind TEXT,name TEXT NOT NULL,proof TEXT NOT NULL,created BIGINT NOT NULL,attempts INTEGER NOT NULL,PRIMARY KEY(email,kind));
 CREATE TABLE IF NOT EXISTS mail_by_user(day INTEGER,name TEXT,kind TEXT,sent INTEGER NOT NULL,PRIMARY KEY(day,name,kind));
 CREATE TABLE IF NOT EXISTS mail_usage(day INTEGER PRIMARY KEY,sent INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS game_options(game INTEGER PRIMARY KEY,boards INTEGER NOT NULL,duels INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS scores(game INTEGER NOT NULL,name TEXT NOT NULL,best INTEGER NOT NULL,week INTEGER NOT NULL,weekly INTEGER NOT NULL,PRIMARY KEY(game,name));
+CREATE INDEX IF NOT EXISTS scores_best ON scores(game,best DESC,name);
+CREATE INDEX IF NOT EXISTS scores_week ON scores(game,week,weekly DESC,name);
+CREATE TABLE IF NOT EXISTS duel_rooms(code TEXT PRIMARY KEY,game INTEGER NOT NULL,host TEXT NOT NULL,guest TEXT NOT NULL DEFAULT '',start_at BIGINT NOT NULL DEFAULT 0,expires BIGINT NOT NULL,host_best INTEGER NOT NULL DEFAULT 0,guest_best INTEGER NOT NULL DEFAULT 0,locked INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS duel_rooms_expire ON duel_rooms(expires);
+CREATE INDEX IF NOT EXISTS duel_rooms_game ON duel_rooms(game);
 CREATE INDEX IF NOT EXISTS challenges_age ON challenges(created);
 CREATE INDEX IF NOT EXISTS sessions_owner ON sessions(name);
 CREATE INDEX IF NOT EXISTS activity_lookup ON activity(name,kind,created);
@@ -38,6 +47,13 @@ CREATE INDEX IF NOT EXISTS posts_game ON posts(game,id);
 CREATE INDEX IF NOT EXISTS games_author ON games(author);
 CREATE INDEX IF NOT EXISTS plays_week ON plays(game,played);
 `;
+
+// Existing Studio games have built-in scoring. The only pre-hook upload
+// that needs an automatic opt-in is the launch copy of Orbit Skip.
+const oldStarter =
+  "SELECT id,html FROM games WHERE author='bitcade_jam' AND title='Orbit Skip' AND NOT EXISTS (SELECT 1 FROM game_options WHERE game=games.id)";
+const enableStarter =
+  "INSERT INTO game_options VALUES(?,1,1) ON CONFLICT DO NOTHING";
 
 async function init() {
   if (hosted) {
@@ -52,20 +68,28 @@ async function init() {
     }));
     // New cold instances can skip all DDL once this version has been initialized.
     const [status] =
-      await pg`SELECT to_regclass('public.bitcade_v3') AS version`;
+      await pg`SELECT to_regclass('public.bitcade_v4') AS version`;
     if (status.version) return;
     await pg.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(371521)`;
       await tx.unsafe(schema).simple();
       for (const [i, title] of worlds.entries())
         await tx`INSERT INTO games VALUES(${i + 1},${title},${starters[i]},'bitcade',${i},${[0, 1, 2, 1, 2, 0][i]},2,'') ON CONFLICT DO NOTHING`;
-      await tx`CREATE TABLE IF NOT EXISTS bitcade_v3(version INTEGER PRIMARY KEY)`;
+      for (const row of await tx.unsafe(oldStarter)) {
+        if (isOriginalOrbit(row.html))
+          await tx.unsafe(enableStarter.replace("?", "$1"), [row.id]);
+      }
+      await tx`CREATE TABLE IF NOT EXISTS bitcade_v4(version INTEGER PRIMARY KEY)`;
     });
   } else {
     const folder = process.env.BITCADE_DATA || "data";
     mkdirSync(folder, { recursive: true });
     local = new DatabaseSync(folder + "/arcade.sqlite");
-    local.exec("PRAGMA journal_mode=WAL;" + schema);
+    local.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;" + schema);
+    for (const row of local.prepare(oldStarter).all()) {
+      if (isOriginalOrbit(String(row.html)))
+        local.prepare(enableStarter).run(row.id);
+    }
     worlds.forEach((title, i) =>
       local!
         .prepare("INSERT OR IGNORE INTO games VALUES(?,?,?,'bitcade',?,?,2,'')")
@@ -176,6 +200,7 @@ export async function startSession(token: string, name: string, salt: string) {
 export async function publishGame(
   game: [string, string, string, number, number, number, string],
   kind: string,
+  options: Options,
 ) {
   const insert =
     "INSERT INTO games(title,description,author,world,mode,speed,html) VALUES(?,?,?,?,?,?,?) RETURNING id";
@@ -187,6 +212,7 @@ export async function publishGame(
         game,
       );
       const id = Number(row.id);
+      await tx`INSERT INTO game_options VALUES(${id},${Number(options.boards)},${Number(options.duels)})`;
       await tx`INSERT INTO releases VALUES(${id},${Date.now()},${kind})`;
       return id;
     });
@@ -195,6 +221,11 @@ export async function publishGame(
   db.exec("BEGIN IMMEDIATE");
   try {
     const id = Number(db.prepare(insert).get(...game)!.id);
+    db.prepare("INSERT INTO game_options VALUES(?,?,?)").run(
+      id,
+      Number(options.boards),
+      Number(options.duels),
+    );
     db.prepare("INSERT INTO releases VALUES(?,?,?)").run(id, Date.now(), kind);
     db.exec("COMMIT");
     return id;

@@ -3,6 +3,8 @@ import { promisify } from "node:util";
 import { NextRequest, NextResponse } from "next/server";
 import { mailEnabled, requestCode, confirmCode, validEmail } from "./mail";
 import { worlds } from "../games";
+import { arena, capabilities, visible } from "./arena";
+import { playableHTML } from "./orbit";
 import {
   first,
   query,
@@ -20,7 +22,6 @@ const fail = (error: string, status = 400) =>
     { status, headers: { "Cache-Control": "no-store" } },
   );
 const model = beta ? undefined : process.env.BITCADE_MODEL;
-const visible = `NOT EXISTS(SELECT 1 FROM hidden WHERE game=g.id AND post=0) ${uploads ? "" : "AND g.html=''"}`;
 const visiblePost =
   "NOT EXISTS(SELECT 1 FROM hidden h WHERE h.game=p.game AND h.post IN (p.id,p.parent))";
 async function record(name: string, kind: string, limit: number) {
@@ -93,6 +94,20 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
     return fail("Game not found.", 404);
   if (b) {
     const { action } = b;
+    if (action === "arena") {
+      const op = b.op;
+      if (
+        user &&
+        (op === "create" || op === "join" || op === "score") &&
+        !(await record(
+          user,
+          "arena-" + op,
+          op === "create" ? 6 : op === "join" ? 30 : 80,
+        ))
+      )
+        return fail("Take a breather and try again in a minute.", 429);
+      return arena(Number(b.id), user, b);
+    }
     if (
       (beta || mailEnabled) &&
       typeof action === "string" &&
@@ -110,7 +125,7 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
       beta &&
       user &&
       typeof action === "string" &&
-      ["publish", "post", "report", "like"].includes(action) &&
+      ["publish", "post", "report", "like", "settings"].includes(action) &&
       !(await record(user, action, action === "publish" ? 3 : 20))
     )
       return fail("Slow down and try again in a minute.", 429);
@@ -306,6 +321,10 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
             : read("kind") === "cartridge"
               ? "cartridge"
               : "studio"),
+        {
+          boards: typeof b.boards === "boolean" ? b.boards : !html,
+          duels: typeof b.duels === "boolean" ? b.duels : !html,
+        },
       );
     } else {
       id = Number(b.id);
@@ -318,7 +337,25 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         ))
       )
         return fail("Game not found.", 404);
-      if (action === "report") {
+      if (action === "settings") {
+        if (
+          typeof b.boards !== "boolean" ||
+          typeof b.duels !== "boolean" ||
+          !(await first(
+            "SELECT 1 FROM games WHERE id=? AND author=?",
+            id,
+            user,
+          ))
+        )
+          return fail("Only the creator can change these settings.", 403);
+        await query(
+          "INSERT INTO game_options VALUES(?,?,?) ON CONFLICT(game) DO UPDATE SET boards=excluded.boards,duels=excluded.duels",
+          id,
+          Number(b.boards),
+          Number(b.duels),
+        );
+        if (!b.duels) await query("DELETE FROM duel_rooms WHERE game=?", id);
+      } else if (action === "report") {
         const post = Number(b.post ?? 0);
         if (
           !Number.isSafeInteger(post) ||
@@ -388,7 +425,7 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
   }
   const catalog = () =>
     query(
-      `SELECT id,title,description,author,world,mode,speed,CASE WHEN EXISTS(SELECT 1 FROM releases WHERE game=g.id AND kind LIKE 'jam-%') THEN 1 ELSE 0 END jam,CASE WHEN html!='' THEN 1 ELSE 0 END uploaded,
+      `SELECT id,title,description,author,world,mode,speed,${capabilities},CASE WHEN EXISTS(SELECT 1 FROM releases WHERE game=g.id AND kind LIKE 'jam-%') THEN 1 ELSE 0 END jam,CASE WHEN html!='' THEN 1 ELSE 0 END uploaded,
  CAST((SELECT count(*) FROM plays WHERE game=g.id AND played>?) AS INTEGER) players,
  CAST((SELECT count(*) FROM likes WHERE game=g.id) AS INTEGER) likes,
  CASE WHEN EXISTS(SELECT 1 FROM likes WHERE game=g.id AND name=?) THEN 1 ELSE 0 END liked,
@@ -432,7 +469,7 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
       uploads,
       ai: !!model,
       posts,
-      html,
+      html: typeof html === "string" ? playableHTML(html) : html,
       mailEnabled,
       verified,
       mailMessage,
