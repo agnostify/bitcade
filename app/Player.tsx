@@ -1,19 +1,53 @@
 import { useEffect, useRef } from "react";
+import { validScore } from "./competition";
+
+// Every Studio opponent gets the same sequence, including on a retry.
+function sequence(seed: number) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
 export function Player({
   world,
   mode,
   speed,
   html,
+  onScore,
+  seed,
 }: {
   world: number;
   mode: number;
   speed: number;
   html?: string;
+  onScore?: (points: number) => void;
+  seed?: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const report = useRef(onScore);
+  useEffect(() => {
+    report.current = onScore;
+  }, [onScore]);
+  useEffect(() => {
+    if (!html) return;
+    function receive(event: MessageEvent) {
+      if (
+        !frameRef.current ||
+        event.source !== frameRef.current.contentWindow ||
+        event.data?.type !== "bitcade:score"
+      )
+        return;
+      if (validScore(event.data.score)) report.current?.(event.data.score);
+    }
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [html]);
   useEffect(() => {
     const c = canvas.current;
     if (!c || html) return;
+    let random = seed === undefined ? Math.random : sequence(seed);
     const a = c.getContext("2d")!;
     let x = 160,
       y = 135,
@@ -22,18 +56,25 @@ export function Player({
       over = false,
       started = false,
       last = 0,
+      elapsed = 0,
       frame = 0,
       next = 0,
       target = x;
     let objects: { x: number; y: number }[] = [];
     const keys = new Set<string>();
     function start() {
+      if (!started || over) {
+        elapsed = 0;
+        last = performance.now();
+      }
       if (over) {
         over = false;
         x = target = 160;
         y = 135;
         score = next = v = 0;
         objects = [];
+        if (seed !== undefined) random = sequence(seed);
+        report.current?.(0);
       }
       started = true;
       if (!mode && y === 135) v = -215;
@@ -41,7 +82,9 @@ export function Player({
     function key(e: KeyboardEvent) {
       if (
         e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement ||
+        (e.key === " " && e.target instanceof HTMLButtonElement)
       )
         return;
       if (["ArrowLeft", "ArrowRight", " "].includes(e.key)) {
@@ -58,17 +101,31 @@ export function Player({
       target = ((e.clientX - b.left) * 320) / b.width;
     }
     c.onpointerdown = (e) => {
+      c.focus({ preventScroll: true });
       move(e);
       start();
     };
     c.onpointermove = move;
     window.addEventListener("keydown", key);
     window.addEventListener("keyup", up);
+    function resetClock() {
+      last = performance.now();
+      elapsed = 0;
+      keys.clear();
+    }
+    document.addEventListener("visibilitychange", resetClock);
     function draw(t: number) {
-      const dt = Math.min(0.035, (t - last) / 1000);
+      // Simulate the same movement at low and high refresh rates. Bound
+      // catch-up after a slow frame, and keep collision steps small.
+      const dt = 1 / 120;
+      if (!document.hidden)
+        elapsed += Math.min(1, Math.max(0, (t - last) / 1000));
       last = t;
       a.clearRect(0, 0, 320, 180);
-      if (started && !over) {
+      const before = score;
+      while (elapsed >= dt) {
+        elapsed -= dt;
+        if (!started || over) continue;
         if (mode) {
           if (keys.has("ArrowLeft")) target = x - 200 * dt;
           if (keys.has("ArrowRight")) target = x + 200 * dt;
@@ -81,10 +138,10 @@ export function Player({
         next -= dt;
         if (next <= 0) {
           objects.push({
-            x: mode ? 10 + Math.random() * 300 : 330,
+            x: mode ? 10 + random() * 300 : 330,
             y: mode ? -10 : 137,
           });
-          next = 0.95 - speed * 0.055 + Math.random() * 0.4;
+          next = 0.95 - speed * 0.055 + random() * 0.4;
         }
         for (const o of objects) {
           if (mode) o.y += dt * (55 + speed * 23 + score);
@@ -101,6 +158,7 @@ export function Player({
         }
         objects = objects.filter((o) => o.x >= 0 && o.y <= 185);
       }
+      if (score !== before) report.current?.(score);
       a.fillStyle = "#110f20";
       a.fillRect(0, 143, 320, 37);
       for (const o of objects) {
@@ -146,13 +204,15 @@ export function Player({
     frame = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", resetClock);
       window.removeEventListener("keydown", key);
       window.removeEventListener("keyup", up);
     };
-  }, [world, mode, speed, html]);
+  }, [world, mode, speed, html, seed]);
   if (html && process.env.NEXT_PUBLIC_PLAYER_ORIGIN) {
     return (
       <iframe
+        ref={frameRef}
         title="Uploaded game"
         key={html}
         sandbox="allow-scripts"
@@ -170,6 +230,7 @@ export function Player({
   }
   return html ? (
     <iframe
+      ref={frameRef}
       title="Uploaded game"
       sandbox="allow-scripts"
       referrerPolicy="no-referrer"
@@ -181,6 +242,8 @@ export function Player({
   ) : (
     <canvas
       ref={canvas}
+      aria-label="Game canvas"
+      tabIndex={0}
       width={320}
       height={180}
       style={{ backgroundImage: "url(/" + world + ".png)" }}

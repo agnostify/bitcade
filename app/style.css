@@ -905,3 +905,287 @@ details {
 .jamLink {
   color: var(--lime);
 }
+
+/* Scores and two-player rooms share the game's existing panel. */
+.playOptions,
+.roomPanel,
+.scoreBox,
+.soloBest,
+.scoreLine {
+  background: #101017;
+  border-radius: var(--card);
+  padding: 16px;
+  margin: 16px 0;
+  min-width: 0;
+}
+.playOptions legend,
+.roomPanel h3,
+.outcome h3 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.playOptions legend {
+  padding: 0 8px;
+}
+.playOptions label,
+.soloBest,
+.scoreHeading,
+.standings li,
+.scoreFilters,
+.seat,
+.join,
+.saved,
+.duelMenu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.playOptions label {
+  cursor: pointer;
+  margin: 0;
+  padding: 8px 0;
+  min-height: 56px;
+  font-weight: 700;
+}
+.playOptions label + label,
+.standings li + li,
+.scoreFilters {
+  border-top: 1px solid var(--line);
+}
+.playOptions label span,
+.standings li span {
+  flex: 1;
+  min-width: 0;
+}
+.playOptions label svg,
+.soloBest svg,
+.scoreHeading svg,
+.saved,
+.mine,
+.roomCode,
+.duelMenu button:hover,
+.soloBest button {
+  color: var(--lime);
+}
+.playOptions small {
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 4px;
+}
+.playOptions input {
+  margin: 0;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.playOptions pre {
+  font: 14px/1.5 monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  background: var(--panel);
+  border-radius: var(--small);
+}
+.playOptions details {
+  margin-bottom: 0;
+}
+.saved {
+  display: inline-flex;
+  vertical-align: middle;
+  padding-left: 12px;
+}
+.duelMenu {
+  display: flex;
+  justify-content: start;
+}
+.duelMenu span {
+  background: #29381d;
+  color: var(--lime);
+  font-size: 14px;
+  padding: 2px 8px;
+  border-radius: var(--small);
+}
+.roomPanel {
+  text-align: center;
+  padding: 24px;
+}
+.roomPanel small,
+.scoreBox small {
+  justify-content: center;
+}
+.roomPanel p {
+  margin: 8px 0 16px;
+}
+.roomPanel .join {
+  max-width: 360px;
+  margin: 16px auto;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.join input {
+  flex: 1;
+  min-width: 128px;
+  margin: 0;
+  max-width: 240px;
+}
+.roomCode {
+  font-size: clamp(22px, 6vw, 32px);
+  font-variant-numeric: tabular-nums;
+  margin: 16px auto;
+}
+.seat {
+  justify-content: center;
+  margin: 16px 0;
+}
+.seat span,
+.standings span,
+.scoreLine span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.seat b {
+  color: var(--muted);
+}
+.scoreLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+.scoreLine > div:last-child {
+  text-align: right;
+}
+.scoreLine span {
+  color: var(--muted);
+  display: block;
+  font-size: 14px;
+}
+.scoreLine strong,
+.soloBest b,
+.standings,
+.clock {
+  font-variant-numeric: tabular-nums;
+}
+.scoreLine strong {
+  font-size: clamp(16px, 3.4vw, 24px);
+}
+.clock {
+  display: grid;
+  place-items: center;
+  color: var(--lime);
+  font-size: 22px;
+  font-weight: 700;
+}
+.outcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-size: cover;
+  background-position: 80% center;
+  text-align: center;
+  aspect-ratio: 16/9;
+  border-radius: var(--card);
+  margin: 16px 0;
+  min-height: 156px;
+  padding: 16px;
+}
+.outcome h3 {
+  color: var(--lime);
+  font-size: clamp(24px, 4vw, 40px);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.outcome p {
+  margin: 0;
+  color: white;
+}
+.soloBest {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.soloBest small,
+.soloBest button,
+.scoreHeading svg:last-child,
+.scoreFilters button:last-child {
+  margin-left: auto;
+}
+.scoreBox {
+  padding: 4px 16px;
+}
+.scoreHeading {
+  justify-content: start;
+  width: 100%;
+  min-height: 48px;
+}
+.scoreHeading[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.scoreFilters {
+  padding: 8px 0;
+  gap: 8px;
+}
+.scoreFilters button {
+  color: var(--muted);
+  padding: 0 12px;
+}
+.scoreFilters button[aria-pressed="true"] {
+  outline: none;
+  background: #24242f;
+  border-radius: var(--small);
+  color: var(--lime);
+}
+.scoreFilters button:focus-visible {
+  outline: 2px solid var(--lime);
+}
+.scoreFilters button:last-child {
+  width: 44px;
+}
+.standings li {
+  min-height: 48px;
+  gap: 8px;
+}
+.standings b {
+  color: var(--muted);
+  font-size: 14px;
+  min-width: 32px;
+}
+.standings strong {
+  font-size: 16px;
+}
+.scoreBox small {
+  padding: 8px 0 12px;
+}
+@media (max-width: 450px) {
+  .roomPanel,
+  .playOptions,
+  .scoreLine,
+  .soloBest {
+    padding: 12px;
+  }
+  .roomPanel .join {
+    gap: 8px;
+  }
+  .roomPanel .join button {
+    padding: 0 12px;
+  }
+  .scoreFilters {
+    gap: 4px;
+    font-size: 14px;
+  }
+  .scoreFilters button {
+    padding: 0 8px;
+  }
+  .scoreBox {
+    padding: 4px 12px;
+  }
+  .clock {
+    font-size: 16px;
+  }
+  .soloBest {
+    font-size: 14px;
+  }
+}

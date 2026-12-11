@@ -29,6 +29,8 @@ export type Game = {
   comments: number;
   uploaded: number;
   jam?: number;
+  boards?: number;
+  duels?: number;
 };
 export type Post = {
   id: number;

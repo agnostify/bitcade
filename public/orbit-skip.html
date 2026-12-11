@@ -33,7 +33,7 @@ function frame(t){
   angle+=dt*Math.min(4.4,startSpeed+score*.066)
   for(const g of gates){
    if(Math.abs(g.a-angle)<.17&&Math.abs(radius-rings[g.lane])<20){state='over';best=Math.max(best,score);break}
-   if(g.a<angle-.2){score++;g.a=Math.max(...gates.map(o=>o.a))+1.35+Math.random()*.4;g.lane=Math.random()<.5?0:1}
+   if(g.a<angle-.2){score++;parent.postMessage({type:"bitcade:score",score},"*");g.a=Math.max(...gates.map(o=>o.a))+1.35+Math.random()*.4;g.lane=Math.random()<.5?0:1}
   }
  }
  ctx.save();ctx.translate(384,216)

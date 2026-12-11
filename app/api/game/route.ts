@@ -1,3 +1,4 @@
+import { playableHTML } from "../orbit";
 import { NextRequest, NextResponse } from "next/server";
 import { first, shareRead, uploads } from "../storage";
 
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
     );
     if (!game) return missing();
     return NextResponse.json(
-      { html: game.html },
+      { html: playableHTML(String(game.html)) },
       {
         headers: {
           "Cache-Control": "private, no-store",

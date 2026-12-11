@@ -25,6 +25,24 @@ For a custom game use Upload HTML. Package all scripts, styles and media in one 
 
 The leaderboard counts distinct signed-in accounts that launched each game over the past seven days. Guests can play. Ties use likes, then the oldest game. The Discover carousel features the six built-in games. Newest includes every published game.
 
+## Play a friend
+
+Sign in, open a 1v1 game and choose Play a friend. Create a room and share its link or eight-character code. Your friend signs in and joins from the same game. The host starts the countdown.
+
+You have 60 seconds to set your best score. Retry as often as the game allows. Studio players face the same obstacle sequence. Scores update every two seconds. Reopen the link to rejoin. If a guest leaves before the countdown, another can join. Rooms expire after ten minutes.
+
+Creators can switch duels and leaderboards on separately before or after publishing. Studio enables both. HTML uploads default to both off unless the editor detects the scoring line. Guests can play solo and view the top ten. Sign in to save scores. Weekly records reset on Monday at 00:00 UTC. All-time records stay. Games report their own points, so keep competitions casual.
+
+### Connect HTML scoring
+
+Add this line when points change. Replace the last `score` with your variable.
+
+```js
+parent.postMessage({ type: "bitcade:score", score: score }, "*")
+```
+
+Send whole numbers from 0 to 999,999,999. Higher wins. Check Preview for your score before publishing. See [Orbit Skip](public/orbit-skip.html). Duels share scores and a timer. Each browser runs its own game.
+
 ## Test and contribute
 
 ```bash
@@ -34,7 +52,9 @@ npx playwright install chromium
 npm test
 ```
 
-Tests run a production server on port 3237 with a separate database under test-results. Set BITCADE_MODEL to include an actual local generation in the test. Run node art.mjs to regenerate the pixel art. Include a regression test for fixes and desktop and mobile screenshots for interface changes.
+After building, run `node test-multiplayer.mjs` to test a local two-browser HTML duel. Run `node test-multiplayer.mjs --postgres` for the Studio version using a disposable local PostgreSQL 16 database. The second command requires running Docker and a local `postgres:16-alpine` image. It does not pull an image. Add `--full` to play out the full clock. Both commands test an upgrade from the prior schema and use only test accounts.
+
+The main arcade tests run a production server on port 3237 with a separate database under test-results. Set BITCADE_MODEL to include an actual local generation in the test. Run node art.mjs to regenerate the pixel art. Include a regression test for fixes and desktop and mobile screenshots for interface changes.
 
 ## Hosting
 
