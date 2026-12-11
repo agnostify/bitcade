@@ -227,6 +227,12 @@ try {
   await sql("UPDATE duel_rooms SET expires=0 WHERE game=" + id);
   await send(a, id, "join", pair, 404);
   const cancelled = await send(a, id, "create");
+  await send(b, id, "join", { code: cancelled.code });
+  await send(b, id, "leave", { code: cancelled.code });
+  assert.equal(
+    (await send(c, id, "join", { code: cancelled.code })).guest,
+    "pixel",
+  );
   await send(a, id, "leave", { code: cancelled.code });
   await send(b, id, "join", { code: cancelled.code }, 404);
   await sql("INSERT INTO hidden VALUES(" + id + ",0)");
@@ -261,7 +267,17 @@ try {
       html,
     );
     await button(a, "Play now").click();
+    await a.route(
+      "**/api",
+      (route) =>
+        route.fulfill({ status: 503, json: { error: "Score unavailable" } }),
+      { times: 1 },
+    );
     await a.frameLocator("iframe").locator("button").click();
+    await expect(a.locator(".soloBest [role=alert]")).toHaveText(
+      "Score unavailable",
+    );
+    await button(a, "Retry score").click();
     await expect(a.locator(".soloBest")).toContainText("Saved");
     await button(a, "High scores").click();
     await expect(a.locator(".standings")).toContainText("@mint");
@@ -306,9 +322,25 @@ try {
   await expect(a.locator("canvas,iframe")).toBeVisible({ timeout: 10000 });
   await expect(b.locator("canvas,iframe")).toBeVisible();
   if (file) {
+    // Each accepted score used to reset the polling delay to 300 ms.
+    const syncTimes = [];
+    const measure = (r) => {
+      if (
+        r.url() === origin + "/api" &&
+        r.postDataJSON()?.op === "sync" &&
+        (r.postDataJSON().score === 1 || syncTimes.length)
+      )
+        syncTimes.push(Date.now());
+    };
+    a.on("request", measure);
     await a.frameLocator("iframe").locator("button").click();
     await b.frameLocator("iframe").locator("button").click();
     await b.frameLocator("iframe").locator("button").click();
+    await expect
+      .poll(() => syncTimes.length, { timeout: 9000 })
+      .toBeGreaterThanOrEqual(2);
+    a.off("request", measure);
+    assert(syncTimes[1] - syncTimes[0] >= 1400);
   } else {
     // Stand clear of the first seeded block, inside the rounded canvas.
     const start = (await send(a, game, "sync", { code })).start;

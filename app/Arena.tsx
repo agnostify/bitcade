@@ -243,6 +243,8 @@ function Duel({
   useEffect(() => {
     if (closed || finished) return;
     const token = ++generation.current;
+    // Acknowledging a new personal best must not restart this timer.
+    let acknowledged = isHost ? initial.hostBest : initial.guestBest;
     let timer: ReturnType<typeof setTimeout>;
     async function sync() {
       const sent = performance.now();
@@ -253,7 +255,7 @@ function Duel({
           starting ? "start" : "sync",
           {
             code,
-            ...(!starting && points > mine ? { score: points } : {}),
+            ...(!starting && points > acknowledged ? { score: points } : {}),
           },
         );
         if (generation.current !== token) return;
@@ -261,6 +263,7 @@ function Duel({
         clock.current = m.now - (sent + received) / 2;
         const time = received + clock.current;
         tick(time);
+        acknowledged = isHost ? m.hostBest : m.guestBest;
         set(m);
         warn("");
         if (starting) ready(false);
@@ -286,7 +289,7 @@ function Duel({
       generation.current++;
       clearTimeout(timer);
     };
-  }, [game.id, code, starting, closed, finished, mine]);
+  }, [game.id, code, starting, closed, finished, isHost, initial]);
   function report(value: number) {
     if (performance.now() + clock.current >= until || value <= peak.current)
       return;

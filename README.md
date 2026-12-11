@@ -29,9 +29,9 @@ The leaderboard counts distinct signed-in accounts that launched each game over 
 
 Sign in, open a 1v1 game and choose Play a friend. Create a room and share its link or eight-character code. Your friend signs in and joins from the same game. The host starts the countdown.
 
-You have 60 seconds to set your best score. Retry as often as the game allows. Studio players face the same obstacle sequence. Scores update every two seconds. Reopen the link to rejoin. Rooms expire after ten minutes.
+You have 60 seconds to set your best score. Retry as often as the game allows. Studio players face the same obstacle sequence. Scores update every two seconds. Reopen the link to rejoin. If a guest leaves before the countdown, another can join. Rooms expire after ten minutes.
 
-Creators can switch duels and leaderboards on separately before or after publishing. Both default on in Studio. Guests can play solo and view the top ten. Sign in to save scores. Weekly records reset on Monday at 00:00 UTC. All-time records stay. Games report their own points, so keep competitions casual.
+Creators can switch duels and leaderboards on separately before or after publishing. Studio enables both. HTML uploads default to both off unless the editor detects the scoring line. Guests can play solo and view the top ten. Sign in to save scores. Weekly records reset on Monday at 00:00 UTC. All-time records stay. Games report their own points, so keep competitions casual.
 
 ### Connect HTML scoring
 

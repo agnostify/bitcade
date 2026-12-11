@@ -108,11 +108,18 @@ export function Player({
     c.onpointermove = move;
     window.addEventListener("keydown", key);
     window.addEventListener("keyup", up);
+    function resetClock() {
+      last = performance.now();
+      elapsed = 0;
+      keys.clear();
+    }
+    document.addEventListener("visibilitychange", resetClock);
     function draw(t: number) {
       // Simulate the same movement at low and high refresh rates. Bound
-      // catch-up after a long background pause, and keep collision steps small.
+      // catch-up after a slow frame, and keep collision steps small.
       const dt = 1 / 120;
-      elapsed += Math.min(1, Math.max(0, (t - last) / 1000));
+      if (!document.hidden)
+        elapsed += Math.min(1, Math.max(0, (t - last) / 1000));
       last = t;
       a.clearRect(0, 0, 320, 180);
       const before = score;
@@ -197,6 +204,7 @@ export function Player({
     frame = requestAnimationFrame(draw);
     return () => {
       cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange", resetClock);
       window.removeEventListener("keydown", key);
       window.removeEventListener("keyup", up);
     };

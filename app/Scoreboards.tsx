@@ -322,15 +322,17 @@ export function Solo({
           {!user ? (
             <button onClick={signIn}>Sign up to rank</button>
           ) : issue ? (
-            <button
-              title={issue}
-              onClick={() => {
-                warn("");
-                send();
-              }}
-            >
-              Retry score
-            </button>
+            <>
+              <small role="alert">{issue}</small>
+              <button
+                onClick={() => {
+                  warn("");
+                  send();
+                }}
+              >
+                Retry score
+              </button>
+            </>
           ) : (
             best > 0 && (
               <small role="status">{saved >= best ? "Saved" : "Saving…"}</small>

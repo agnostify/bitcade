@@ -1000,7 +1000,7 @@ export default function Arcade() {
                 <Heart fill={game.liked ? "currentColor" : "none"} />
                 {game.likes} likes
               </button>
-              {game.players} weekly players
+              {game.players} weekly {game.players === 1 ? "player" : "players"}
               {game.id > worlds.length && (
                 <button onClick={() => member() && run("report")}>
                   Report game

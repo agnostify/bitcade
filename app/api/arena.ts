@@ -140,13 +140,20 @@ export async function arena(
       now,
     );
   } else if (op === "leave") {
-    await query(
-      "DELETE FROM duel_rooms WHERE code=? AND game=? AND (host=? OR guest=?) AND start_at=0",
+    // The host owns the invite. A departing guest only frees their seat.
+    const cancelled = await query(
+      "DELETE FROM duel_rooms WHERE code=? AND game=? AND host=? AND start_at=0",
       code,
       id,
       user,
-      user,
     );
+    if (!cancelled.changes)
+      await query(
+        "UPDATE duel_rooms SET guest='' WHERE code=? AND game=? AND guest=? AND start_at=0",
+        code,
+        id,
+        user,
+      );
     return respond({ left: true });
   } else if (op !== "sync") return reject("Unknown room action.");
 
