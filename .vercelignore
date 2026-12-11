@@ -14,3 +14,4 @@ test-postgres.mjs
 moderate.mjs
 test-launch.mjs
 test-multiplayer.mjs
+test-cartridge.mjs
