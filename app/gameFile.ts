@@ -85,8 +85,17 @@ async function unpack(file: File) {
 function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
   const used = new Set([index]);
   const root = "https://bundle.invalid/";
+  // Store each media file once. Static URLs refer to the same entry as
+  // JS-loaded sprites, even if the path is assembled while playing.
+  const sprites: [string, string][] = [];
+  const slots = new Map<string, number>();
+  const marker =
+    "data:bitcade-" +
+    crypto.getRandomValues(new Uint32Array(4)).join("-") +
+    ":";
   let remaining = maxGameSize;
-  function source(ref: string, from: string) {
+  let markupBudget = 8 * maxGameSize;
+  function source(ref: string, from: string, isMedia = false) {
     let name = "";
     try {
       const url = new URL(
@@ -105,15 +114,21 @@ function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
           name.slice(0, 90) +
           "”. Add it to your ZIP or use Link.",
       );
-    remaining -= data.length;
-    if (remaining < 0) throw Error(large);
+    // Bound repeated references separately from the 1 MB stored page.
+    if (isMedia) markupBudget -= data.length;
+    else remaining -= data.length;
+    if (remaining < 0 || markupBudget < 0) throw Error(large);
     used.add(name);
     return { data, name };
   }
   function asset(ref: string, from: string) {
     if (/^(data:|#)/i.test(ref)) return ref;
-    const { data, name } = source(ref, from);
-    return encodeMedia(data, name);
+    const { data, name } = source(ref, from, true);
+    if (!slots.has(name)) {
+      slots.set(name, sprites.length);
+      sprites.push([name, encodeMedia(data, name)]);
+    }
+    return marker + slots.get(name) + ";";
   }
   function encodeMedia(data: Uint8Array, name: string) {
     const type = media[name.split(".").pop()!.toLowerCase()];
@@ -160,26 +175,35 @@ function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
   const scripts = [...doc.scripts]
     .map((script) => script.textContent || "")
     .join("\n");
-  if (/\b(?:fetch|import)\s*\(|\bXMLHttpRequest\b/.test(scripts))
-    throw Error(dynamic);
-  // A canvas game often creates its own sprites and sounds. Keep the same
-  // path available to game code even if markup also uses the file.
-  const sprites: [string, string][] = [];
-  for (const [name, data] of files) {
-    if (
-      /\.wasm$/i.test(name) ||
-      (!used.has(name) && /\.(?:json|m?js|cjs)$/i.test(name))
+  if (
+    /(?:^|[^\w$.])(?:(?:window|self|globalThis)\s*\.\s*)?fetch\s*\(|\bimport\s*\(|\bXMLHttpRequest\b/.test(
+      scripts,
     )
-      throw Error(dynamic);
+  )
+    throw Error(dynamic);
+  for (const [name, data] of files) {
+    if (/\.wasm$/i.test(name)) throw Error(dynamic);
+    if (used.has(name)) continue;
+    // Optional install metadata isn't required to play an offline export.
+    if (/(^|\/)(?:manifest\.json|(?:sw|service-worker)\.js)$/i.test(name))
+      continue;
+    if (/\.(?:json|m?js|cjs)$/i.test(name)) throw Error(dynamic);
     if (scripts && Object.hasOwn(media, name.split(".").pop()!.toLowerCase()))
       sprites.push([name, encodeMedia(data, name)]);
   }
   if (sprites.length) {
-    const bootstrap = doc.createElement("script");
+    // Only the isolated player expands the URLs, while parsing the page.
+    // Keep game code out of the editor and escape the enclosing script tag.
+    const parts = slots.size
+      ? doc.documentElement.outerHTML.split(new RegExp(marker + "(\\d+);", "g"))
+      : null;
     const base = root + index.split("/").map(encodeURIComponent).join("/");
-    const payload = JSON.stringify([base, sprites]).replace(/</g, "\\u003c");
-    bootstrap.textContent = `(()=>{
-      const [base, files] = ${payload};
+    const payload = JSON.stringify([base, sprites, parts]).replace(
+      /</g,
+      "\\u003c",
+    );
+    const code = `(()=>{
+      const [base, files, parts] = ${payload};
       const media = new Map(files);
       function local(value){
         if(typeof value!=="string" || /^(data:|blob:)/i.test(value))return value;
@@ -201,7 +225,11 @@ function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
         if(args.length)args[0]=local(args[0]);
         return Reflect.construct(target,args,ctor);
       }});
+      if(parts) document.write(parts.map((part,i)=>i%2 ? files[part][1] : part).join(""));
     })();`;
+    if (parts) return "<!doctype html>\n<script>" + code + "</script>";
+    const bootstrap = doc.createElement("script");
+    bootstrap.textContent = code;
     doc.head.prepend(bootstrap);
   }
   return "<!doctype html>\n" + doc.documentElement.outerHTML;

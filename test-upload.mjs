@@ -3,12 +3,11 @@
 import { chromium, expect } from "@playwright/test";
 import { zipSync, strToU8 } from "fflate";
 import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
-import { PGlite } from "@electric-sql/pglite";
-import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+import postgres from "postgres";
 
 const pg = process.argv.includes("--postgres");
 const port = pg ? 3263 : 3262;
@@ -17,19 +16,50 @@ const origin = pg ? "https://bitcade.agnostify.com" : local;
 const cartridge = "https://bitcade-cartridge.vercel.app";
 mkdirSync("test-results", { recursive: true });
 const dir = mkdtempSync("test-results/submission-");
-let browser, server, socket, db;
+let container,
+  db,
+  browser,
+  server,
+  databaseUrl = "";
+const docker = (...args) =>
+  execFileSync("docker", args, {
+    encoding: "utf8",
+    env: { ...process.env, POSTGRES_PASSWORD: password },
+  }).trim();
+const password = randomUUID();
+const sql = async (text) => (pg ? db.unsafe(text).simple() : db.exec(text));
 try {
+  // PGlite multiplexes one connection and cannot reliably exercise parallel
+  // writes. Use only an isolated local Postgres image already on this host.
   if (pg) {
-    db = await PGlite.create();
-    socket = new PGLiteSocketServer({
-      db,
-      host: "127.0.0.1",
-      port: 5463,
-      maxConnections: 8,
-    });
-    await socket.start();
+    container = docker(
+      "run",
+      "--pull=never",
+      "--rm",
+      "-d",
+      "--tmpfs",
+      "/var/lib/postgresql/data",
+      "-e",
+      "POSTGRES_PASSWORD",
+      "-p",
+      "127.0.0.1::5432",
+      "postgres:16-alpine",
+    );
+    const binding = docker("port", container, "5432/tcp");
+    assert.match(binding, /^127\.0\.0\.1:\d+$/);
+    databaseUrl =
+      "postgres://postgres:" + password + "@" + binding + "/postgres";
+    db = postgres(databaseUrl, { max: 1, onnotice: () => {} });
+    for (let i = 0; i < 80; i++) {
+      try {
+        await db.unsafe("SELECT 1");
+        break;
+      } catch {
+        await new Promise((r) => setTimeout(r, 200));
+      }
+    }
   } else db = new DatabaseSync(dir + "/arcade.sqlite");
-  await db.exec("CREATE TABLE bitcade_v4(version INTEGER PRIMARY KEY)");
+  await sql("CREATE TABLE bitcade_v4(version INTEGER PRIMARY KEY)");
   server = spawn(
     process.execPath,
     [
@@ -48,7 +78,7 @@ try {
         BITCADE_ORIGIN: origin,
         BITCADE_DATA: dir,
         BITCADE_POSTGRES: pg ? "1" : "0",
-        DATABASE_URL: pg ? "postgres://postgres@127.0.0.1:5463/postgres" : "",
+        DATABASE_URL: databaseUrl,
         RESEND_API_KEY: "",
         BITCADE_TEST_MAIL: "",
         VERCEL: "",
@@ -171,6 +201,7 @@ try {
   }
   for (const code of [
     "fetch('levels.json')",
+    "window.fetch('levels.json')",
     "new XMLHttpRequest()",
     "import('./next.js')",
   ]) {
@@ -183,7 +214,7 @@ try {
       '<title>Tap Toy</title><link rel="stylesheet" href="styles/main.css"><script defer src="./play.js"></script><button>Tap here</button><img src="dot.png">',
     ),
     "demo/play.js": strToU8(
-      'const sprite=new Image();sprite.id="sprite";sprite.src="art/"+"hero.png";document.body.append(sprite);const copy=new Image();copy.id="copy";copy.src="dot.png";document.body.append(copy);const music=new Audio("ding.wav");music.id="music";document.body.append(music);const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"bitcade:score",score:7},"*")}',
+      'const cache={fetch:()=> "dot"}; const sprite=new Image();sprite.id="sprite";sprite.src="art/"+"hero.png";document.body.append(sprite);const copy=new Image();copy.id="copy";copy.src=cache.fetch()+".png";document.body.append(copy);const music=new Audio("ding.wav");music.id="music";document.body.append(music);const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"bitcade:score",score:7},"*")}',
     ),
     "demo/styles/main.css": strToU8(
       "button{color:rgb(12, 34, 56);background-image:url(../dot.png)}",
@@ -191,7 +222,14 @@ try {
     "demo/favicon.png": readFileSync("public/0.png"),
     "demo/art/hero.png": readFileSync("public/1.png"),
     "demo/ding.wav": strToU8("RIFF"),
-    "demo/dot.png": readFileSync("public/2.png"),
+    "demo/manifest.json": strToU8("{}"),
+    "demo/service-worker.js": strToU8("// Optional offline support"),
+    // A single 400 KB sprite fits once. Embedding it in both the page
+    // and the runtime map would exceed the packed size limit.
+    "demo/dot.png": Buffer.concat([
+      readFileSync("public/2.png"),
+      Buffer.alloc(375000),
+    ]),
   });
   const drop = await p.evaluateHandle(
     (bytes) => {
@@ -212,6 +250,12 @@ try {
   await button("Preview").click();
   const frame = p.frameLocator("iframe");
   await expect(frame.locator("button")).toHaveCSS("color", "rgb(12, 34, 56)");
+  const background = await frame
+    .locator("button")
+    .evaluate((el) =>
+      getComputedStyle(el).backgroundImage.startsWith('url("data:image/png;'),
+    );
+  assert.equal(background, true);
   await expect
     .poll(() =>
       frame.locator("img:not([id])").evaluate((img) => img.naturalWidth),
@@ -257,6 +301,11 @@ try {
   await p.getByRole("heading", { name: "Tap Toy" }).waitFor();
   const id = Number(new URL(p.url()).hash.split("/")[1]);
   const item = (await state()).games.find((g) => g.id === id);
+  const packed = (await (await fetch(local + "/api/game?id=" + id)).json())
+    .html;
+  assert(
+    Buffer.byteLength(packed) > 500000 && Buffer.byteLength(packed) < 700000,
+  );
   assert.equal(item.customCover, 1);
   assert.equal(item.boards, 1);
   assert.equal(item.cover, undefined);
@@ -266,8 +315,10 @@ try {
   await button("Play now").click();
   await frame.getByText("Tap here").click();
   await expect(frame.getByText("You win")).toBeVisible();
+  await expect(p.locator(".soloBest")).toContainText("Saved");
+  await expect(p.locator(".soloBest b")).toHaveText("7");
   console.log(
-    "Passed ZIP drop, assets, preview scoring, signup, retry, cover and public play",
+    "Passed ZIP drop, assets, preview scoring, signup, retry, cover, public play and saved score",
   );
   await p.setViewportSize({ width: 390, height: 844 });
   await p.goto(origin + "/#Jam");
@@ -336,7 +387,7 @@ try {
     );
     await post({ ...details, link: "https://example.org/", cover: "bad" }, 400);
   }
-  await db.exec("INSERT INTO hidden VALUES(" + id + ",0)");
+  await sql("INSERT INTO hidden VALUES(" + id + ",0)");
   assert.equal((await fetch(local + "/api/cover?id=" + id)).status, 404);
   assert.equal((await state()).games.length, 7);
   assert.deepEqual(errors, []);
@@ -347,6 +398,7 @@ try {
 } finally {
   await browser?.close();
   server?.kill();
-  await socket?.stop();
-  await db?.close();
+  if (pg) await db?.end({ timeout: 1 });
+  else db?.close();
+  if (container) docker("stop", "-t", "2", container);
 }

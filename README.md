@@ -2,7 +2,7 @@
 
 [Play the public beta](https://bitcade-six.vercel.app/?src=github) · [Enter the One Button Jam](https://agnostify.com/bitcade?src=github) · [Get the editable starter](public/orbit-skip.html)
 
-Change one rule in Orbit Skip, upload the HTML file on the jam page and copy your game link. The jam also accepts Studio projects. You can play without an account. Sign up to publish, comment or count toward the weekly leaderboard.
+Change one rule in Orbit Skip, upload the HTML file on the jam page and copy your game link. The jam also accepts ZIP games, game links and Studio projects. You can play without an account. Sign up to publish, comment or count toward the weekly leaderboard.
 
 Bitcade is a free, open-source arcade built with Next.js, React and TypeScript. Players can try six original starter games, find creators by handle, like games and post comments, named threads and replies. Creators earn 100 XP per visible game and 10 XP per current like on it. A hidden game temporarily contributes no XP. Every 200 XP unlocks another level.
 
@@ -58,7 +58,7 @@ npx playwright install chromium
 npm test
 ```
 
-After building, run `node test-upload.mjs` for ZIP, cover, link and publish tests on SQLite. To exercise PostgreSQL and the isolated player locally, rebuild with `NEXT_PUBLIC_PLAYER_ORIGIN=https://bitcade-cartridge.vercel.app` and run `node test-upload.mjs --postgres`. It routes the two hostnames to local files and an isolated test server. Rebuild without that setting for the regular local tests.
+After building, run `node test-upload.mjs` for ZIP, cover, link and publish tests on SQLite. To exercise PostgreSQL and the isolated player locally, rebuild with `NEXT_PUBLIC_PLAYER_ORIGIN=https://bitcade-cartridge.vercel.app` and run `node test-upload.mjs --postgres`. It routes the two hostnames to local files and an isolated test server. This run needs Docker with the local `postgres:16-alpine` image and does not pull an image. Rebuild without that setting for the regular local tests.
 
 Run `node test-multiplayer.mjs` to test a local two-browser HTML duel. Run `node test-multiplayer.mjs --postgres` for the Studio version using a disposable local PostgreSQL 16 database. The second command requires running Docker and a local `postgres:16-alpine` image. It does not pull an image. Add `--full` to play out the full clock. Both commands test an upgrade from the prior schema and use only test accounts.
 
