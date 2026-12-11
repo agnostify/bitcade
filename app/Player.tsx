@@ -150,6 +150,24 @@ export function Player({
       window.removeEventListener("keyup", up);
     };
   }, [world, mode, speed, html]);
+  if (html && process.env.NEXT_PUBLIC_PLAYER_ORIGIN) {
+    return (
+      <iframe
+        title="Uploaded game"
+        key={html}
+        sandbox="allow-scripts"
+        referrerPolicy="no-referrer"
+        src={process.env.NEXT_PUBLIC_PLAYER_ORIGIN}
+        onLoad={(e) => {
+          const frame = e.currentTarget;
+          if (frame.dataset.loaded) return;
+          frame.dataset.loaded = "true";
+          // The player has an opaque sandbox origin. Only send this public game file.
+          frame.contentWindow?.postMessage(html, "*");
+        }}
+      />
+    );
+  }
   return html ? (
     <iframe
       title="Uploaded game"

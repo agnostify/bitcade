@@ -1,6 +1,10 @@
 # Bitcade
 
-Bitcade is a free, self-hosted arcade built with Next.js, React, TypeScript and SQLite. Players can try six original starter games, find creators by handle, like games and post comments, named threads and replies. Creators earn 100 XP per published game and 10 XP per current like. Every 200 XP unlocks another level.
+[Play the public beta](https://bitcade-six.vercel.app/?src=github) · [Enter the One Button Jam](https://agnostify.com/bitcade?src=github) · [Get the editable starter](public/orbit-skip.html)
+
+Change one rule in Orbit Skip, upload the HTML file on the jam page and copy your game link. The jam also accepts Studio projects. You can play without an account. Sign up to publish, comment or count toward the weekly leaderboard.
+
+Bitcade is a free, open-source arcade built with Next.js, React and TypeScript. Players can try six original starter games, find creators by handle, like games and post comments, named threads and replies. Creators earn 100 XP per visible game and 10 XP per current like on it. A hidden game temporarily contributes no XP. Every 200 XP unlocks another level.
 
 ## Run locally
 
@@ -11,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:3218 and choose Sign up. Accounts use a handle and password. No email service or cloud account is needed. Keep the database directory private. It contains account records, sessions, posts and games. Back up the entire directory with the server stopped.
+Open http://127.0.0.1:3218 and choose Sign up. Accounts use a handle and password. No email service or cloud account is needed for local play. Keep the database directory private. It contains account records, sessions, posts and games. Back up the entire directory with the server stopped.
 
 ## Make a game
 
@@ -32,11 +36,21 @@ npm test
 
 Tests run a production server on port 3237 with a separate database under test-results. Set BITCADE_MODEL to include an actual local generation in the test. Run node art.mjs to regenerate the pixel art. Include a regression test for fixes and desktop and mobile screenshots for interface changes.
 
-## Hosting limits
+## Hosting
 
-This version is intended for local use with trusted testers. A single Node server needs persistent writable disk. BITCADE_DATA defaults to data. Set BITCADE_ORIGIN to the exact HTTPS site origin if using a reverse proxy. The start script binds to loopback. A disposable serverless filesystem will lose data.
+The default local installation stores its SQLite database in BITCADE_DATA. The hosted app uses a dedicated Postgres database with a pooled DATABASE_URL. To exercise the server adapter locally without external services, run `node test-postgres.mjs` after a local build. The test starts temporary Postgres on loopback port 5459. Avoid production data in tests.
 
-Before accepting public uploads, review account and upload isolation, use a separate host for untrusted games, add request quotas, reporting and moderation, account recovery and backups. Keep local AI private or disable it on a shared server. The app does not include a hosted AI service.
+On Vercel select Node 22, Next.js and a connection to an empty, dedicated Neon database. The first request initializes the tables. Configure a separate static site from the cartridge directory for uploaded games. Before deploying a fork, replace the app origin in cartridge/index.html and cartridge/vercel.json and set NEXT_PUBLIC_PLAYER_ORIGIN to your own separate HTTPS player origin at build time. The hosted player loads a single public HTML file inside a sandbox. Only play uploads you trust. Never enter personal data in the game frame.
+
+Hosted HTML uploads require a configured player. The production deployment disables the local model. Self-hosters can run Studio without an AI key. Sample game code and artwork are in public and art.mjs. Do not include private data or credentials in your game.
+
+## Account email
+
+Email is optional. Enable it by configuring RESEND_API_KEY on the server and changing the sender in app/api/mail.ts to an address on a verified domain you control. Never put the key in source, browser code or a public environment variable. The production deployment sends only verification and password reset codes. A user can add their email from the profile later. Only a verified address can be used to log in or recover a password. A successful reset signs the player out everywhere.
+
+Codes expire after ten minutes and allow five attempts. A second send to the same address for the same purpose must wait a minute. The app allows up to 70 verification emails and 80 total attempts per UTC day to leave room on a shared sender. Other apps may consume that allowance first. A provider outage or quota limit leaves handle signup and login available.
+
+After a local build run `node test-launch.mjs --load` and `node test-launch.mjs --postgres --load`. These use an isolated test inbox and database on loopback. Neither sends real mail. Each starts 1,000 guest workflows together and checks the content of each response. The SQLite run fetches the HTML file for each start. Add `--cold` to include a new page-data request per player. The Postgres rehearsal loads the Studio game page without a public file host. These tests measure local launch capacity, not the production network or simultaneous browser rendering.
 
 ## License
 
@@ -50,9 +64,9 @@ Use a fresh data directory for shared tests. After building, run the following f
 BITCADE_BETA=1 BITCADE_DATA=data/beta npm start
 ```
 
-The beta accepts Studio games. It disables local AI generation and HTML uploads and excludes existing HTML games from browsing, gameplay and rankings. Setting an HTTPS BITCADE_ORIGIN also enables beta mode. Use BITCADE_BETA=1 explicitly for local rehearsals. Keep the normal local arcade on a separate database.
+This restricted rehearsal accepts Studio games and exported Bitcade files. It disables local AI generation and HTML uploads and excludes existing HTML games from browsing, gameplay and rankings. Setting an HTTPS BITCADE_ORIGIN also enables beta mode. Use BITCADE_BETA=1 explicitly for local rehearsals. Keep the normal local arcade on a separate database.
 
-Per minute, a single server accepts up to 10 signup attempts and 60 login attempts across all users. Signed-in accounts get three publish attempts, 15 discussion posts and 15 reports per minute. These limits suit small tests. They do not replace traffic controls at the hosting layer.
+Per minute, login limits are five signup attempts and twenty login attempts per source. Each signed-in account gets three publication attempts and twenty attempts each for posts, reports and likes. These limits suit small tests. They do not replace traffic controls at the hosting layer.
 
 Run the beta test with a separate, automatically created test database.
 
@@ -75,8 +89,10 @@ BITCADE_DATA=data/beta node moderate.mjs hide 7 12
 BITCADE_DATA=data/beta node moderate.mjs restore 7 12
 ```
 
-Changes appear on the next page load. Hiding preserves content. The dismiss command clears reports for that item without changing visibility. Check the queue regularly during a test.
+Moderation changes appear on the next page load. A previously requested public game file can stay on Vercel’s edge for up to ten seconds. Hiding preserves content. The dismiss command clears reports for that item without changing visibility. Check the queue regularly during a test.
 
-### Before opening registration to the public
+### Operating the beta
 
-Assign a moderator, test backups and recovery, configure HTTPS and request limits on the host, and complete independent reviews. Keep the server on persistent storage. Run the two-account test in both modes. Verify signup, play, reporting and restoration against a staging instance before inviting players. The source repository does not deploy a hosted service.
+The operator can run `node moderate.mjs list` or `node moderate.mjs metrics` against Postgres in an authorized environment with BITCADE_POSTGRES=1 and a server-side DATABASE_URL. The metrics report groups signup sources, visible publications and unique file uploaders. It excludes the starter account bitcade_jam. No tracking pixel or third-party advertising cookie is required.
+
+Before a larger rollout, test database recovery and staff the report queue. The catalog still returns all visible game metadata. Paginate it as the number of games grows. A play downloads the game once and the game loop stays on the device. Simultaneous public reads can share a database query. The uploaded file has a dedicated public route with a ten-second cache on Vercel. Personalized responses are never cached.

@@ -1,96 +1,156 @@
-import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
 import { scrypt, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { NextRequest, NextResponse } from "next/server";
-import { worlds, starters } from "../games";
-const folder = process.env.BITCADE_DATA || "data";
-mkdirSync(folder, { recursive: true });
-const db = new DatabaseSync(folder + "/arcade.sqlite");
-db.exec(`PRAGMA journal_mode=WAL;
-CREATE TABLE IF NOT EXISTS users(name TEXT PRIMARY KEY,salt TEXT,hash BLOB);
-CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,name TEXT,expires INTEGER);
-CREATE TABLE IF NOT EXISTS games(id INTEGER PRIMARY KEY,title TEXT,description TEXT,author TEXT,world INTEGER,mode INTEGER,speed INTEGER,html TEXT);
-CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY,game INTEGER,author TEXT,body TEXT,subject TEXT,parent INTEGER,created INTEGER);
-CREATE TABLE IF NOT EXISTS likes(game INTEGER,name TEXT,PRIMARY KEY(game,name));
-CREATE TABLE IF NOT EXISTS plays(game INTEGER,name TEXT,played INTEGER,PRIMARY KEY(game,name));`);
-const sql = (q: string) => db.prepare(q);
-worlds.forEach((title, i) =>
-  sql("INSERT OR IGNORE INTO games VALUES(?,?,?,'bitcade',?,?,2,'')").run(
-    i + 1,
-    title,
-    starters[i],
-    i,
-    [0, 1, 2, 1, 2, 0][i],
-  ),
-);
+import { mailEnabled, requestCode, confirmCode, validEmail } from "./mail";
+import { worlds } from "../games";
+import { first, query, beta, uploads, shareRead } from "./storage";
 const random = () => randomBytes(32).toString("hex");
 const digest = (v: string) => createHash("sha256").update(v).digest("hex");
-const fail = (error: string) => NextResponse.json({ error }, { status: 400 });
-const beta =
-  process.env.BITCADE_BETA === "1" ||
-  !!process.env.BITCADE_ORIGIN?.startsWith("https://");
+const fail = (error: string, status = 400) =>
+  NextResponse.json(
+    { error },
+    { status, headers: { "Cache-Control": "no-store" } },
+  );
 const model = beta ? undefined : process.env.BITCADE_MODEL;
-db.exec(`CREATE TABLE IF NOT EXISTS reports(game INTEGER,post INTEGER,reporter TEXT,created INTEGER,PRIMARY KEY(game,post,reporter));
-CREATE TABLE IF NOT EXISTS hidden(game INTEGER,post INTEGER,PRIMARY KEY(game,post));
-CREATE TABLE IF NOT EXISTS activity(name TEXT,kind TEXT,created INTEGER);
-CREATE INDEX IF NOT EXISTS activity_lookup ON activity(name,kind,created);`);
-const visible = `NOT EXISTS(SELECT 1 FROM hidden WHERE game=g.id AND post=0) ${beta ? "AND g.html=''" : ""}`;
+const visible = `NOT EXISTS(SELECT 1 FROM hidden WHERE game=g.id AND post=0) ${uploads ? "" : "AND g.html=''"}`;
 const visiblePost =
   "NOT EXISTS(SELECT 1 FROM hidden h WHERE h.game=p.game AND h.post IN (p.id,p.parent))";
-function record(name: string, kind: string, limit: number) {
+async function record(name: string, kind: string, limit: number) {
   const now = Date.now();
-  sql("DELETE FROM activity WHERE created<=?").run(now - 60000);
+  await query("DELETE FROM activity WHERE created<=?", now - 60000);
   return (
-    sql(
-      "INSERT INTO activity SELECT ?,?,? WHERE (SELECT COUNT(*) FROM activity WHERE name=? AND kind=?)<?",
-    ).run(name, kind, now, name, kind, limit).changes > 0
+    (
+      await query(
+        "INSERT INTO activity(name,kind,created) SELECT CAST(? AS TEXT),CAST(? AS TEXT),CAST(? AS BIGINT) WHERE (SELECT COUNT(*) FROM activity WHERE name=? AND kind=?)<?",
+        name,
+        kind,
+        now,
+        name,
+        kind,
+        limit,
+      )
+    ).changes > 0
   );
 }
-export async function GET(req: NextRequest) {
-  return handle(req);
+async function respond(req: NextRequest) {
+  try {
+    if (req.method === "GET") return await handle(req);
+    const origin =
+      process.env.BITCADE_ORIGIN ||
+      (process.env.VERCEL ? "https://" : "http://") + req.headers.get("host");
+    if (
+      req.headers.get("origin") !== origin ||
+      !req.headers.get("content-type")?.startsWith("application/json")
+    )
+      return fail("Please reload the arcade.");
+    if (Number(req.headers.get("content-length")) > 2200000)
+      return fail("File too large.");
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      return fail("Missing data.");
+    return await handle(req, body);
+  } catch (e) {
+    console.error(
+      "Bitcade request failed",
+      e instanceof Error ? e.name : "unknown",
+      typeof e === "object" && e && "code" in e
+        ? String(e.code).slice(0, 12)
+        : "",
+    );
+    return fail(
+      "The arcade is temporarily unavailable. Please try again.",
+      503,
+    );
+  }
 }
-export async function POST(req: NextRequest) {
-  if (
-    req.headers.get("origin") !==
-      (process.env.BITCADE_ORIGIN || "http://" + req.headers.get("host")) ||
-    !req.headers.get("content-type")?.startsWith("application/json")
-  )
-    return fail("Please reload the arcade.");
-  if (Number(req.headers.get("content-length")) > 2200000)
-    return fail("File too large.");
-  return handle(req, await req.json().catch(() => null));
-}
+export { respond as GET, respond as POST };
 async function handle(req: NextRequest, b?: Record<string, unknown>) {
   const token = digest(req.cookies.get("arcade")?.value || "");
-  let user = String(
-    sql("SELECT name FROM sessions WHERE token=? AND expires>?").get(
-      token,
-      Date.now(),
-    )?.name || "",
-  );
+  let user = req.cookies.has("arcade")
+    ? String(
+        (
+          await first(
+            "SELECT name FROM sessions WHERE token=? AND expires>?",
+            token,
+            Date.now(),
+          )
+        )?.name || "",
+      )
+    : "";
+  let mailMessage = "",
+    mailError = false;
   let cookie = "",
     id = Number(req.nextUrl.searchParams.get("id") || 0);
-  if (req.method === "POST") {
-    if (!b) return fail("Missing data.");
+  if (!Number.isSafeInteger(id) || id < 0 || id > 2147483647)
+    return fail("Game not found.", 404);
+  if (b) {
     const { action } = b;
     if (
-      beta &&
-      (action === "signup" || action === "login") &&
-      !record("", action, action === "signup" ? 10 : 60)
-    )
-      return fail("Too many requests. Try again in a minute.");
+      (beta || mailEnabled) &&
+      typeof action === "string" &&
+      ["signup", "login", "forgot", "reset", "verify", "sendCode"].includes(
+        action,
+      )
+    ) {
+      const source = process.env.VERCEL
+        ? req.headers.get("x-vercel-forwarded-for")?.split(",")[0] || "unknown"
+        : "local";
+      if (!(await record(digest(source), action, action === "login" ? 20 : 5)))
+        return fail("Too many requests. Try again in a minute.", 429);
+    }
     if (
       beta &&
       user &&
-      (action === "publish" || action === "post" || action === "report") &&
-      !record(user, action, action === "publish" ? 3 : 15)
+      typeof action === "string" &&
+      ["publish", "post", "report", "like"].includes(action) &&
+      !(await record(user, action, action === "publish" ? 3 : 20))
     )
-      return fail("Slow down and try again in a minute.");
+      return fail("Slow down and try again in a minute.", 429);
     const read = (k: string) => (typeof b[k] === "string" ? b[k].trim() : "");
-    if (action === "signup" || action === "login") {
-      const name = read("name").toLowerCase(),
-        password = String(b.password || "");
+    const email = read("email").toLowerCase();
+    if (
+      action === "sendCode" ||
+      action === "forgot" ||
+      action === "verify" ||
+      action === "reset"
+    ) {
+      if (!mailEnabled) return fail("Email is currently unavailable.");
+      if ((action === "verify" || action === "sendCode") && !user)
+        return fail("Log in to continue.");
+      if (action === "forgot" || action === "sendCode") {
+        const result = await requestCode(
+          action === "forgot" ? "reset" : "verify",
+          email,
+          user,
+        );
+        if (result.error) return fail(result.message);
+        return NextResponse.json(
+          { message: result.message },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+      }
+      const password = typeof b.password === "string" ? b.password : "";
+      if (action === "reset" && (password.length < 8 || password.length > 128))
+        return fail("Use an 8–128 character password.");
+      if (!(await confirmCode(action, email, user, read("code"), password)))
+        return fail("Invalid or expired code. Request a new one.");
+      if (action === "reset")
+        return NextResponse.json(
+          { message: "Password changed. Log in with your new password." },
+          { headers: { "Cache-Control": "no-store" } },
+        );
+    } else if (action === "signup" || action === "login") {
+      if (action === "signup" && email && (!mailEnabled || !validEmail(email)))
+        return fail("Check your email or leave it blank.");
+      const login = read("name").toLowerCase();
+      const name =
+          action === "login" && login.includes("@")
+            ? String(
+                (await first("SELECT name FROM mailboxes WHERE email=?", login))
+                  ?.name || "bitcade_missing_user",
+              )
+            : login,
+        password = typeof b.password === "string" ? b.password : "";
       if (
         !/^[a-z0-9_]{3,20}$/.test(name) ||
         name === "bitcade" ||
@@ -100,29 +160,69 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         return fail(
           "Use 3–20 letters, numbers or underscores and an 8–128 character password. Bitcade is reserved.",
         );
-      const record = sql("SELECT * FROM users WHERE name=?").get(name);
-      const salt = String(record?.salt || random()),
+      const row = await first("SELECT * FROM users WHERE name=?", name);
+      const salt = String(row?.salt || random()),
         hash = (await promisify(scrypt)(password, salt, 64)) as Buffer;
       if (action === "signup") {
         if (
-          !sql("INSERT OR IGNORE INTO users VALUES(?,?,?)").run(
-            name,
-            salt,
-            hash,
+          !(
+            await query(
+              "INSERT INTO users VALUES(?,?,?) ON CONFLICT DO NOTHING",
+              name,
+              salt,
+              hash,
+            )
           ).changes
         )
           return fail("That handle is taken.");
-      } else if (!record || !timingSafeEqual(hash, record.hash as Uint8Array))
+        const source = read("source");
+        await query(
+          "INSERT INTO creators VALUES(?,?,?) ON CONFLICT DO NOTHING",
+          name,
+          [
+            "github",
+            "x",
+            "reddit",
+            "jam",
+            "share",
+            "discord",
+            "bluesky",
+            "itch",
+          ].includes(source)
+            ? source
+            : "direct",
+          Date.now(),
+        );
+        if (email) {
+          const result = await requestCode("verify", email, name).catch(() => ({
+            message:
+              "Your account is ready. Add an email later in your profile.",
+            error: true,
+          }));
+          mailMessage = result.message;
+          mailError = !!result.error;
+        }
+      } else if (
+        (login.includes("@") &&
+          !(await first(
+            "SELECT name FROM mailboxes WHERE email=? AND name=?",
+            login,
+            name,
+          ))) ||
+        !row ||
+        !timingSafeEqual(hash, row.hash as Uint8Array)
+      )
         return fail("Check your handle and password.");
       cookie = random();
       user = name;
-      sql("INSERT INTO sessions VALUES(?,?,?)").run(
+      await query(
+        "INSERT INTO sessions VALUES(?,?,?)",
         digest(cookie),
         user,
         Date.now() + 2592000000,
       );
     } else if (action === "logout") {
-      sql("DELETE FROM sessions WHERE token=?").run(token);
+      await query("DELETE FROM sessions WHERE token=?", token);
       user = "";
     } else if (!user && action !== "play") return fail("Sign in to continue.");
     else if (action === "generate" && model) {
@@ -170,34 +270,58 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         description = read("description"),
         html = read("html");
       if (
-        (beta && !!html) ||
+        (!uploads && html) ||
         !title ||
         title.length > 40 ||
         !description ||
         description.length > 200 ||
-        ![0, 1, 2, 3, 4, 5].includes(Number(world)) ||
-        ![0, 1, 2].includes(Number(mode)) ||
-        ![1, 2, 3, 4, 5].includes(Number(speed)) ||
-        Buffer.byteLength(html) > 1000000
+        ![world, mode, speed].every(Number.isInteger) ||
+        Number(world) < 0 ||
+        Number(world) > 5 ||
+        Number(mode) < 0 ||
+        Number(mode) > 2 ||
+        Number(speed) < 1 ||
+        Number(speed) > 5 ||
+        Buffer.byteLength(html) > 1000000 ||
+        html.includes("\0")
       )
         return fail("Check the game details and file size.");
       id = Number(
-        sql(
-          "INSERT INTO games(title,description,author,world,mode,speed,html) VALUES(?,?,?,?,?,?,?)",
-        ).run(
-          title,
-          description,
-          user,
-          Number(world),
-          Number(mode),
-          Number(speed),
-          html,
-        ).lastInsertRowid,
+        (
+          await first(
+            "INSERT INTO games(title,description,author,world,mode,speed,html) VALUES(?,?,?,?,?,?,?) RETURNING id",
+            title,
+            description,
+            user,
+            Number(world),
+            Number(mode),
+            Number(speed),
+            html,
+          )
+        ).id,
+      );
+      await query(
+        "INSERT INTO releases VALUES(?,?,?)",
+        id,
+        Date.now(),
+        (b.jam === true ? "jam-" : "") +
+          (html
+            ? "html"
+            : read("kind") === "cartridge"
+              ? "cartridge"
+              : "studio"),
       );
     } else {
       id = Number(b.id);
-      if (!sql(`SELECT id FROM games g WHERE id=? AND ${visible}`).get(id))
-        return fail("Game not found.");
+      if (
+        !Number.isSafeInteger(id) ||
+        id < 1 ||
+        id > 2147483647 ||
+        !(await shareRead("visible:" + id, () =>
+          first(`SELECT id FROM games g WHERE id=? AND ${visible}`, id),
+        ))
+      )
+        return fail("Game not found.", 404);
       if (action === "report") {
         const post = Number(b.post ?? 0);
         if (
@@ -205,12 +329,15 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
           post < 0 ||
           (!post && id <= worlds.length) ||
           (post &&
-            !sql(
+            !(await first(
               `SELECT id FROM posts p WHERE game=? AND id=? AND ${visiblePost}`,
-            ).get(id, post))
+              id,
+              post,
+            )))
         )
           return fail("Item unavailable.");
-        sql("INSERT OR IGNORE INTO reports VALUES(?,?,?,?)").run(
+        await query(
+          "INSERT INTO reports VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
           id,
           post,
           user,
@@ -218,17 +345,22 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         );
       } else if (action === "play") {
         if (user)
-          sql("INSERT OR REPLACE INTO plays VALUES(?,?,?)").run(
+          await query(
+            "INSERT INTO plays VALUES(?,?,?) ON CONFLICT(game,name) DO UPDATE SET played=excluded.played",
             id,
             user,
             Date.now(),
           );
       } else if (action === "like") {
         if (
-          !sql("DELETE FROM likes WHERE game=? AND name=?").run(id, user)
+          !(await query("DELETE FROM likes WHERE game=? AND name=?", id, user))
             .changes
         )
-          sql("INSERT INTO likes VALUES(?,?)").run(id, user);
+          await query(
+            "INSERT INTO likes VALUES(?,?) ON CONFLICT DO NOTHING",
+            id,
+            user,
+          );
       } else if (action === "post") {
         const body = read("body"),
           subject = read("subject"),
@@ -239,31 +371,57 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
           subject.length > 100 ||
           !Number.isSafeInteger(parent) ||
           (parent &&
-            !sql(
-              "SELECT id FROM posts p WHERE game=? AND id=? AND parent=0 AND NOT EXISTS(SELECT 1 FROM hidden WHERE game=p.game AND post=p.id)",
-            ).get(id, parent))
+            !(await first(
+              `SELECT id FROM posts p WHERE game=? AND id=? AND parent=0 AND ${visiblePost}`,
+              id,
+              parent,
+            )))
         )
           return fail("Check your comment or thread.");
-        sql(
+        await query(
           "INSERT INTO posts(game,author,body,subject,parent,created) VALUES(?,?,?,?,?,?)",
-        ).run(id, user, body, subject, parent, Date.now());
+          id,
+          user,
+          body,
+          subject,
+          parent,
+          Date.now(),
+        );
       } else return fail("Unknown action.");
     }
   }
-  const games =
-    sql(`SELECT id,title,description,author,world,mode,speed,html!='' uploaded,
-(SELECT count(*) FROM plays WHERE game=g.id AND played>?) players,
-(SELECT count(*) FROM likes WHERE game=g.id) likes,
-EXISTS(SELECT 1 FROM likes WHERE game=g.id AND name=?) liked,
-(SELECT count(*) FROM posts p WHERE game=g.id AND ${visiblePost}) comments FROM games g WHERE ${visible} ORDER BY id DESC`).all(
+  const catalog = () =>
+    query(
+      `SELECT id,title,description,author,world,mode,speed,CASE WHEN EXISTS(SELECT 1 FROM releases WHERE game=g.id AND kind LIKE 'jam-%') THEN 1 ELSE 0 END jam,CASE WHEN html!='' THEN 1 ELSE 0 END uploaded,
+ CAST((SELECT count(*) FROM plays WHERE game=g.id AND played>?) AS INTEGER) players,
+ CAST((SELECT count(*) FROM likes WHERE game=g.id) AS INTEGER) likes,
+ CASE WHEN EXISTS(SELECT 1 FROM likes WHERE game=g.id AND name=?) THEN 1 ELSE 0 END liked,
+ CAST((SELECT count(*) FROM posts p WHERE game=g.id AND ${visiblePost}) AS INTEGER) comments FROM games g WHERE ${visible} ORDER BY id DESC`,
       Date.now() - 604800000,
       user,
     );
+  const games = (await (user ? catalog() : shareRead("catalog", catalog))).rows;
   if (!games.some((g) => g.id === id)) id = 0;
   const xp = games.reduce(
     (n, g) => n + (g.author === user ? 100 + Number(g.likes) * 10 : 0),
     0,
   );
+  const posts = id
+    ? (
+        await shareRead("posts:" + id, () =>
+          query(
+            `SELECT * FROM posts p WHERE game=? AND ${visiblePost} ORDER BY id DESC LIMIT 500`,
+            id,
+          ),
+        )
+      ).rows
+    : [];
+  const html =
+    uploads && id && b?.action === "play" && b?.separateFile !== true
+      ? (await first("SELECT html FROM games WHERE id=?", id))?.html
+      : undefined;
+  const verified =
+    !!user && !!(await first("SELECT name FROM mailboxes WHERE name=?", user));
   const res = NextResponse.json(
     {
       user,
@@ -271,13 +429,14 @@ EXISTS(SELECT 1 FROM likes WHERE game=g.id AND name=?) liked,
       xp,
       id,
       beta,
+      uploads,
       ai: !!model,
-      posts: sql(
-        `SELECT * FROM posts p WHERE game=? AND ${visiblePost} ORDER BY id DESC`,
-      ).all(id),
-      html: beta
-        ? undefined
-        : sql("SELECT html FROM games WHERE id=?").get(id)?.html,
+      posts,
+      html,
+      mailEnabled,
+      verified,
+      mailMessage,
+      mailError,
     },
     { headers: { "Cache-Control": "no-store" } },
   );
@@ -285,7 +444,9 @@ EXISTS(SELECT 1 FROM likes WHERE game=g.id AND name=?) liked,
     res.cookies.set("arcade", cookie, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.BITCADE_ORIGIN?.startsWith("https://"),
+      secure:
+        !!process.env.VERCEL ||
+        process.env.BITCADE_ORIGIN?.startsWith("https://"),
       maxAge: cookie ? 2592000 : 0,
       path: "/",
     });

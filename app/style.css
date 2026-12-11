@@ -846,3 +846,62 @@ h3 {
   margin-left: 20px;
   color: var(--muted);
 }
+.jam,
+.challenge {
+  background: #1b2020;
+  border: 1px solid #354032;
+  border-radius: var(--card);
+  padding: 18px 24px;
+  margin: 22px 0;
+}
+.jam {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.jam strong,
+.challenge strong,
+.challenge a,
+summary {
+  color: var(--lime);
+}
+.jam span,
+.fine,
+.challenge p {
+  color: #c5c6cf;
+  font-size: 15px;
+}
+summary {
+  cursor: pointer;
+  line-height: 44px;
+}
+details {
+  margin: 12px 0;
+}
+.jam strong {
+  margin-bottom: 2px;
+}
+@media (max-width: 650px) {
+  .jam {
+    align-items: start;
+    flex-direction: column;
+    padding: 16px;
+    gap: 10px;
+  }
+  .challenge {
+    padding: 16px;
+  }
+  .challenge a {
+    white-space: normal;
+  }
+  .jam .primary {
+    width: 100%;
+  }
+  .narrow .actions {
+    flex-wrap: wrap;
+  }
+}
+.jamLink {
+  color: var(--lime);
+}

@@ -5,6 +5,12 @@ import { randomUUID } from "node:crypto";
 mkdirSync("test-results", { recursive: true });
 const url = "http://127.0.0.1:3237";
 const beta = process.env.BITCADE_BETA === "1";
+const pg = process.env.BITCADE_TEST_PG === "1";
+delete process.env.VERCEL;
+process.env.BITCADE_POSTGRES = pg ? "1" : "0";
+process.env.DATABASE_URL = pg
+  ? "postgres://postgres@127.0.0.1:5459/postgres"
+  : "";
 const data = mkdtempSync("test-results/db-");
 const moderate = (...args) =>
   execFileSync(process.execPath, ["moderate.mjs", ...args], {
@@ -52,7 +58,22 @@ try {
     await a.locator("canvas").waitFor({ timeout: 96000 });
     console.log("AI generated a playable preview");
   }
-  await a.getByLabel("Game title").fill("Forest Dash");
+  await a.getByText("Import or export a Bitcade game").click();
+  await a.getByLabel("Import Bitcade game").setInputFiles({
+    name: "forest.bitcade.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        format: "bitcade/1",
+        title: "Forest Dash",
+        description: "Tap to start",
+        world: 2,
+        mode: 0,
+        speed: 2,
+      }),
+    ),
+  });
+  await expect(a.getByLabel("Game title")).toHaveValue("Forest Dash");
   await a.getByLabel("Description and controls").fill("Tap to start");
   await a.getByText("Publish game").click();
   await a.getByRole("heading", { name: "Forest Dash" }).waitFor();
@@ -129,6 +150,16 @@ try {
   if (beta) {
     await b.getByText("Report comment").click();
     await b.getByText("Report received.", { exact: false }).waitFor();
+    await b.route(
+      "**/api?*",
+      (route) => route.fulfill({ status: 429, json: { error: "Slow down." } }),
+      { times: 1 },
+    );
+    await b.getByText("Report comment").click();
+    await expect(b.locator("main p[role=alert]")).toHaveText("Slow down.");
+    await expect(b.getByText("Report received.", { exact: false })).toHaveCount(
+      0,
+    );
     expect(moderate("list")).toContain("Any hints?");
     moderate("hide", "7", "1");
     await b.reload();
@@ -140,7 +171,16 @@ try {
     moderate("hide", "7", "0");
     await b.reload();
     await b.getByText("Game unavailable.").waitFor();
+    await b.goto(url + "/#game/7/play");
+    await b.getByText("Game unavailable.").waitFor();
+    await a.reload({ waitUntil: "networkidle" });
+    await expect(a.locator("nav")).toContainText("0 XP");
+    const hidden = await (await b.request.get(url + "/api")).json();
+    expect(hidden.games.some((g) => g.id === 7)).toBeFalsy();
     moderate("restore", "7", "0");
+    await b.goto(url + "/#game/7");
+    await a.reload({ waitUntil: "networkidle" });
+    await expect(a.locator("nav")).toContainText("110 XP");
     await b.reload();
     await b.getByText("Click once").waitFor();
     console.log(

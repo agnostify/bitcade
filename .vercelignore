@@ -1,0 +1,15 @@
+data
+test-results
+.env*
+.git
+node_modules
+.next
+*.tsbuildinfo
+AGENTS.md
+CLAUDE.md
+campaign
+test.mjs
+cartridge
+test-postgres.mjs
+moderate.mjs
+test-launch.mjs

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Skip</title>
+<style>
+*{margin:0}body{background:#100c22}canvas{width:100vw;height:100dvh;display:block;touch-action:none}
+</style>
+<canvas width="768" height="432" aria-label="Orbit Skip. Tap or press Space to change orbit and dodge the red blocks."></canvas>
+<script>
+// Orbit Skip • MIT • Bitcade contributors
+// Remix the game by adjusting these three values.
+const rings = [97, 153], startSpeed = 1.7, accent = '#bbff56'
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d')
+const turn=Math.PI*2
+const stars=Array.from({length:145},()=>[Math.random()*768,Math.random()*432,Math.random()*2+.6])
+let state='ready', lane=0, radius=rings[0], angle=0, gates=[], score=0, best=0, last=0, trail=[]
+function tap(){
+ if(state==='playing'){lane=1-lane;return}
+ state='playing';lane=0;angle=0;radius=rings[0];score=0;trail=[]
+ gates=Array.from({length:4},(_,i)=>({a:1.8+i*1.65,lane:i%2}))
+}
+canvas.onpointerdown=tap
+window.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)tap()}}
+function dot(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,turn);ctx.fill()}
+function label(s,x,y,size,color='#fff'){ctx.font='bold '+size+'px monospace';ctx.textAlign='center';ctx.fillStyle=color;ctx.fillText(s,x,y)}
+function frame(t){
+ const dt=Math.min(.035,(t-last)/1000);last=t
+ ctx.fillStyle='#110c26';ctx.fillRect(0,0,768,432)
+ stars.forEach(([x,y,r])=>dot(x,y,r,'#65519a'))
+ if(state==='playing'){
+  radius+=(rings[lane]-radius)*Math.min(1,dt*24)
+  angle+=dt*Math.min(4.4,startSpeed+score*.066)
+  for(const g of gates){
+   if(Math.abs(g.a-angle)<.17&&Math.abs(radius-rings[g.lane])<20){state='over';best=Math.max(best,score);break}
+   if(g.a<angle-.2){score++;g.a=Math.max(...gates.map(o=>o.a))+1.35+Math.random()*.4;g.lane=Math.random()<.5?0:1}
+  }
+ }
+ ctx.save();ctx.translate(384,216)
+ for(const r of rings){ctx.strokeStyle='#7650af';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,r,0,turn);ctx.stroke()}
+ dot(0,0,66,'#36255d');dot(0,0,59,'#24183f')
+ for(const g of gates){
+  if(g.a-angle>turn-.32)continue
+  ctx.save();ctx.rotate(g.a);ctx.fillStyle='#ff456a';ctx.fillRect(rings[g.lane]-12,-11,24,22);ctx.fillStyle='#ffd4bb';ctx.fillRect(rings[g.lane]-12,-11,24,4);ctx.restore()
+ }
+ const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius
+ trail.push([x,y]);if(trail.length>15)trail.shift()
+ trail.forEach(([u,v],i)=>dot(u,v,i*.6,'#78c653'))
+ dot(x,y,11,accent);dot(x-2,y-2,4,'white')
+ label(String(score),0,12,42,accent);ctx.restore()
+ label('BEST '+best,75,38,19)
+ label('TAP TO SWITCH ORBITS',384,410,20,accent)
+ if(state!=='playing'){
+  ctx.fillStyle='#130e2af5';ctx.fillRect(0,146,768,137)
+  label(state==='ready'?'ORBIT SKIP':'YOU SCORED '+score,384,209,48,accent)
+  label(state==='ready'?'Tap to start • Dodge the red blocks':'Tap to retry',384,251,22)
+ }
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>

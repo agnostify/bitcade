@@ -1,39 +1,71 @@
 import { DatabaseSync } from "node:sqlite";
 import { existsSync } from "node:fs";
+import postgres from "postgres";
+const remote = process.env.BITCADE_POSTGRES === "1";
 const path = (process.env.BITCADE_DATA || "data") + "/arcade.sqlite";
-if (!existsSync(path))
-  throw Error("Select an existing Bitcade database with BITCADE_DATA.");
-const db = new DatabaseSync(path);
-const [, , action = "list", g, p] = process.argv;
-if (action === "list") {
-  console.table(
-    db
-      .prepare(
-        `SELECT r.game,r.post,count(*) reports,g.title,p.subject,p.body FROM reports r JOIN games g ON g.id=r.game LEFT JOIN posts p ON p.id=r.post GROUP BY r.game,r.post`,
-      )
-      .all(),
-  );
-} else {
-  const game = Number(g),
-    post = Number(p);
-  if (
-    !["hide", "restore", "dismiss"].includes(action) ||
-    !Number.isSafeInteger(game) ||
-    !Number.isSafeInteger(post) ||
-    post < 0 ||
-    (!post && game <= 6) ||
-    !db.prepare("SELECT id FROM games WHERE id=?").get(game) ||
-    (post &&
-      !db.prepare("SELECT id FROM posts WHERE game=? AND id=?").get(game, post))
-  )
-    throw Error(
-      "Use hide, restore or dismiss with a game ID and a post ID. Use post 0 for a creator game.",
+if (remote ? !process.env.DATABASE_URL : !existsSync(path))
+  throw Error("Select an existing database.");
+const db = remote ? null : new DatabaseSync(path);
+const pg = remote
+  ? postgres(process.env.DATABASE_URL, { max: 1, prepare: false })
+  : null;
+async function run(q, ...params) {
+  if (pg) {
+    let i = 0;
+    return pg.unsafe(
+      q.replace(/\?/g, () => "$" + ++i),
+      params,
     );
-  const query = {
-    hide: "INSERT OR IGNORE INTO hidden VALUES(?,?)",
-    restore: "DELETE FROM hidden WHERE game=? AND post=?",
-    dismiss: "DELETE FROM reports WHERE game=? AND post=?",
-  };
-  console.log(db.prepare(query[action]).run(game, post).changes, "changed");
+  }
+  const st = db.prepare(q);
+  if (st.columns().length) return st.all(...params);
+  return { count: st.run(...params).changes };
 }
-db.close();
+const [, , action = "list", g, p] = process.argv;
+try {
+  if (action === "list")
+    console.table(
+      await run(
+        "SELECT r.game,r.post,count(*) reports,g.title,p.subject,p.body FROM reports r JOIN games g ON g.id=r.game LEFT JOIN posts p ON p.id=r.post GROUP BY r.game,r.post,g.title,p.subject,p.body",
+      ),
+    );
+  else if (action === "metrics")
+    console.table(
+      await run(`
+ WITH published AS (
+ SELECT g.author,r.kind,g.id,EXISTS(SELECT 1 FROM plays v WHERE v.game=g.id AND v.name<>g.author AND v.name<>'bitcade_jam') AS played
+ FROM games g JOIN releases r ON g.id=r.game WHERE NOT EXISTS (SELECT 1 FROM hidden h WHERE h.game=g.id AND h.post=0)
+ )
+ SELECT c.source,COUNT(DISTINCT c.name) signups,COUNT(DISTINCT p.author) creators,
+ COUNT(DISTINCT CASE WHEN p.kind IN ('html','cartridge','jam-html','jam-cartridge') THEN p.author END) uploaders,
+ COUNT(p.id) games,COUNT(DISTINCT CASE WHEN p.played THEN p.author END) creators_with_players
+ FROM creators c LEFT JOIN published p ON p.author=c.name WHERE c.name<>'bitcade_jam' GROUP BY c.source`),
+    );
+  else {
+    const game = Number(g),
+      post = Number(p);
+    if (
+      !["hide", "restore", "dismiss"].includes(action) ||
+      !Number.isSafeInteger(game) ||
+      !Number.isSafeInteger(post) ||
+      post < 0 ||
+      (!post && game <= 6) ||
+      !(await run("SELECT id FROM games WHERE id=?", game)).length ||
+      (post &&
+        !(await run("SELECT id FROM posts WHERE game=? AND id=?", game, post))
+          .length)
+    )
+      throw Error(
+        "Choose a game and a post. Post 0 represents a creator game.",
+      );
+    const q = {
+      hide: "INSERT INTO hidden VALUES(?,?) ON CONFLICT DO NOTHING",
+      restore: "DELETE FROM hidden WHERE game=? AND post=?",
+      dismiss: "DELETE FROM reports WHERE game=? AND post=?",
+    };
+    console.log((await run(q[action], game, post)).count, "changed");
+  }
+} finally {
+  db?.close();
+  await pg?.end();
+}

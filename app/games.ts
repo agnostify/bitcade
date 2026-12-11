@@ -28,6 +28,7 @@ export type Game = {
   liked: number;
   comments: number;
   uploaded: number;
+  jam?: number;
 };
 export type Post = {
   id: number;
@@ -45,6 +46,9 @@ export type State = {
   html?: string;
   id?: number;
   beta?: boolean;
+  uploads?: boolean;
   ai: boolean;
+  mailEnabled?: boolean;
+  verified?: boolean;
   error?: string;
 };

@@ -24,8 +24,11 @@ import {
   Shuffle,
   Compass,
   Send,
+  Link2,
+  Download,
 } from "lucide-react";
 import { Game, State, modes, worlds, starters } from "./games";
+import { arcadeFetch } from "./load.mjs";
 import { Player } from "./Player";
 const initial: State = {
   games: worlds.map((title, i) => ({
@@ -66,19 +69,43 @@ function Alien() {
     </svg>
   );
 }
+async function publicGame(id: number) {
+  const file = await arcadeFetch("/api/game?id=" + id, {
+    credentials: "omit",
+  });
+  if (!file.ok)
+    throw Error(
+      file.status === 404
+        ? "Game unavailable."
+        : "Could not load the game. Try again.",
+    );
+  return (await file.json()).html as string;
+}
 async function call(id = 0, data?: object) {
-  const r = await fetch(
+  const r = await arcadeFetch(
     "/api?id=" + id,
     data
       ? {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(data),
+          body: JSON.stringify({ ...data, separateFile: true }),
         }
       : { cache: "no-store" },
   );
   const d = await r.json();
-  if (!r.ok) throw Error(d.error || "Please try again.");
+  if (!r.ok)
+    throw Error(
+      r.status === 404 ? "Game unavailable." : d.error || "Please try again.",
+    );
+  if (
+    data &&
+    "action" in data &&
+    data.action === "play" &&
+    d.id &&
+    d.games.find((game: Game) => game.id === d.id)?.uploaded
+  ) {
+    d.html = await publicGame(d.id);
+  }
   return d;
 }
 export default function Arcade() {
@@ -98,9 +125,79 @@ export default function Arcade() {
     [prompt, idea] = useState(""),
     [notice, tell] = useState(""),
     [file, upload] = useState(false);
+  const [address, addressTo] = useState("");
+  const [mailNotice, mailTell] = useState("");
+  const [loading, loadingGame] = useState(true);
+  const [imported, importGame] = useState(false);
+  const [copyLabel, setCopy] = useState("Copy game link");
+  const requested = useRef(0);
   const selection = useRef(0);
+  const source = useRef("direct");
+  async function copyGame(id: number) {
+    const link = location.origin + "/?src=share#game/" + id;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopy("Link copied");
+    } catch {
+      window.prompt("Copy your game link", link);
+    }
+  }
+  function saveDraft() {
+    const { title, description, mode, world, speed } = d;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob(
+        [
+          JSON.stringify(
+            { format: "bitcade/1", title, description, mode, world, speed },
+            null,
+            2,
+          ),
+        ],
+        { type: "application/json" },
+      ),
+    );
+    a.download =
+      (title.trim().replace(/[^a-z0-9_-]/gi, "-") || "my-game") +
+      ".bitcade.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  async function openDraft(f?: File) {
+    if (!f) return;
+    try {
+      if (f.size > 16000) throw Error();
+      const { format, title, description, mode, world, speed } = JSON.parse(
+        await f.text(),
+      );
+      if (
+        format !== "bitcade/1" ||
+        typeof title !== "string" ||
+        title.length > 40 ||
+        typeof description !== "string" ||
+        description.length > 200 ||
+        ![world, mode, speed].every(Number.isInteger) ||
+        mode < 0 ||
+        mode > 2 ||
+        world < 0 ||
+        world > 5 ||
+        speed < 1 ||
+        speed > 5
+      )
+        throw Error();
+      edit({ title, description, mode, world, speed, html: "" });
+      importGame(true);
+      upload(false);
+      test(true);
+      warn("");
+    } catch {
+      warn("Choose a .bitcade.json game exported from Studio.");
+    }
+  }
   const dialog = useRef<HTMLDialogElement>(null);
-  const game = s.games.find((g) => g.id === s.id),
+  const game = s.games.find(
+      (g) => g.id === s.id && g.id === Number(page.split("/")[1]),
+    ),
     hero = s.games.find((g) => g.id === slide + 1)!;
   const ranked = [...s.games].sort(
     (a, b) => b.players - a.players || b.likes - a.likes || a.id - b.id,
@@ -118,13 +215,30 @@ export default function Arcade() {
   );
   useEffect(() => {
     if (auth) dialog.current?.showModal();
-    else dialog.current?.close();
+    else {
+      dialog.current?.close();
+      mailTell("");
+      addressTo("");
+    }
     warn("");
   }, [auth]);
   useEffect(() => {
+    // Redirect services sometimes append campaign parameters after the hash.
+    if (location.hash.startsWith("#Jam?")) {
+      const url = new URL(location.href);
+      url.search = url.hash.slice(4);
+      url.hash = "Jam";
+      history.replaceState(null, "", url);
+    }
+    source.current =
+      new URLSearchParams(location.search).get("src") || "direct";
     function sync() {
+      const request = ++requested.current;
+      loadingGame(true);
+      setCopy("Copy game link");
       const path = location.hash.slice(1) || "Discover";
       go(path);
+      if (path === "Jam") upload(false);
       search("");
       play(false);
       to(0);
@@ -137,12 +251,24 @@ export default function Arcade() {
       const launch = path.endsWith("/play");
       call(current, launch ? { action: "play", id: current } : undefined)
         .then((v) => {
-          if ((location.hash.slice(1) || "Discover") === path) {
+          if (
+            request === requested.current &&
+            (location.hash.slice(1) || "Discover") === path
+          ) {
             set(v);
-            play(launch);
+            play(launch && !!v.id);
           }
         })
-        .catch(() => warn("Could not load games. Refresh to retry."));
+        .catch((e) => {
+          if (request === requested.current) {
+            set((prev) => ({ ...prev, id: 0, html: undefined, posts: [] }));
+            if (e.message !== "Game unavailable.")
+              warn("Could not load games. Refresh to retry.");
+          }
+        })
+        .finally(() => {
+          if (request === requested.current) loadingGame(false);
+        });
     }
     sync();
     window.addEventListener("hashchange", sync);
@@ -162,16 +288,53 @@ export default function Arcade() {
     form?: HTMLFormElement,
   ) {
     if (busy) return;
+    const request = ++requested.current;
     wait(true);
+    if (action === "report") tell("");
     warn("");
     try {
-      const v = await call(s.id, { action, id: s.id, ...values });
+      // Guest starts only need the public file. The game page already has
+      // the catalog and discussion, and only members affect rankings.
+      if (action === "play" && !s.user && s.id) {
+        const html = game?.uploaded ? await publicGame(s.id) : undefined;
+        if (request === requested.current) {
+          set({ ...s, html });
+          play(true);
+        }
+        return;
+      }
+      const v = await call(s.id, {
+        action,
+        id: s.id,
+        source: source.current,
+        ...values,
+      });
+      if (request !== requested.current) return;
+      if (v.id === s.id && action !== "play" && playing) v.html = s.html;
       if (action === "generate") {
         edit({ ...d, ...v });
         test(true);
         return;
       }
+      if (action === "sendCode" || action === "forgot") {
+        addressTo(String((values as { email: string }).email));
+        mailTell(v.message);
+        sign(action === "sendCode" ? "verify" : "reset");
+        return;
+      }
+      if (action === "reset") {
+        mailTell(v.message);
+        sign("login");
+        return;
+      }
       set(v);
+      if (action === "signup" && v.mailMessage) {
+        addressTo(String((values as { email: string }).email));
+        mailTell(v.mailMessage);
+        sign(v.mailError ? "ready" : "verify");
+        return;
+      }
+      if (action === "verify") mailTell("");
       sign("");
       form?.reset();
       if (action === "report") tell("Report received. Thank you.");
@@ -182,16 +345,21 @@ export default function Arcade() {
       }
       if (action === "publish") {
         edit(draft);
+        importGame(false);
         idea("");
         upload(false);
         location.hash = "game/" + v.id;
-        setTimeout(() => tell("Published! +100 XP earned"), 180);
+        setTimeout(() => {
+          if (location.hash === "#game/" + v.id)
+            tell("Published! +100 XP earned");
+        }, 180);
       }
       if (action === "logout") location.hash = "Discover";
     } catch (e) {
       warn((e as Error).message);
     } finally {
       wait(false);
+      if (request === requested.current) loadingGame(false);
     }
   }
   function submit(e: FormEvent<HTMLFormElement>, action: string, parent = 0) {
@@ -393,6 +561,20 @@ export default function Arcade() {
                 </div>
               </section>
             )}
+            {!q && (
+              <section className="jam">
+                <div>
+                  <strong>One Button Jam</strong>
+                  <span>
+                    Make a game with one control. Challenge a friend to beat it.
+                  </span>
+                </div>
+                <a className="primary" href="#Jam">
+                  <Upload />
+                  Enter the jam
+                </a>
+              </section>
+            )}
             <div className="columns">
               <section>
                 <div className="row heading">
@@ -459,7 +641,18 @@ export default function Arcade() {
               Level {1 + Math.floor(s.xp / 200)} · {s.xp} XP
             </p>
             <progress value={s.xp % 200} max={200} />
-            <p>Earn 100 XP per game and 10 XP for each like.</p>
+            <p>Earn 100 XP per visible game and 10 XP for each like on it.</p>
+            {s.mailEnabled && s.user && (
+              <p>
+                {s.verified ? (
+                  "Email verified"
+                ) : (
+                  <button onClick={() => sign("sendCode")}>
+                    Add recovery email
+                  </button>
+                )}
+              </p>
+            )}
             <a className="primary" href="#Create">
               Create game
             </a>{" "}
@@ -473,20 +666,57 @@ export default function Arcade() {
                 </button>
               ))}
           </section>
-        ) : page === "Create" ? (
+        ) : page === "Create" || page === "Jam" ? (
           <section className="narrow">
             <div className="row">
               <h2>
                 <Gamepad2 />
-                Create game
+                {page === "Jam" ? "One Button Jam" : "Create game"}
               </h2>
               <span className="badge">+100 XP</span>
             </div>
             <p>
-              {s.beta
-                ? "Choose a world and a game type. HTML uploads are off during beta."
+              {!s.uploads
+                ? "Make a game here or import a Bitcade file."
                 : "Build a game here or upload a self-contained HTML file."}
             </p>
+            {page === "Jam" && (
+              <div className="challenge">
+                <strong>One control. One more try.</strong>
+                <p>
+                  Build a game that only needs a tap or a single key. Try Jump
+                  in Studio or upload your own game. Publish, copy your link and
+                  ask someone to beat your score.
+                </p>
+                <a href="/orbit-skip.html" download>
+                  <Download />
+                  Get the editable HTML starter
+                </a>
+                {ranked.some((g) => g.jam) && (
+                  <details>
+                    <summary>
+                      Play jam entries ({ranked.filter((g) => g.jam).length})
+                    </summary>
+                    {ranked
+                      .filter((g) => g.jam)
+                      .map((g) => (
+                        <button
+                          className="rank"
+                          key={g.id}
+                          onClick={() => open(g)}
+                        >
+                          {cover(g)}
+                          <span>
+                            <strong>{g.title}</strong>
+                            <small>@{g.author}</small>
+                          </span>
+                          <Play />
+                        </button>
+                      ))}
+                  </details>
+                )}
+              </div>
+            )}
             <div className="tabs">
               <button
                 className={!file ? "selected" : ""}
@@ -498,7 +728,7 @@ export default function Arcade() {
                 <Wand2 />
                 Studio
               </button>
-              {!s.beta && (
+              {s.uploads && (
                 <button
                   className={file ? "selected" : ""}
                   onClick={() => {
@@ -511,6 +741,24 @@ export default function Arcade() {
                 </button>
               )}
             </div>
+            {!file && (
+              <details>
+                <summary>Import or export a Bitcade game</summary>
+                <label>
+                  Import a .bitcade.json file
+                  <input
+                    type="file"
+                    accept=".json"
+                    aria-label="Import Bitcade game"
+                    onChange={(e) => openDraft(e.target.files?.[0])}
+                  />
+                </label>
+                <button type="button" onClick={saveDraft}>
+                  <Download />
+                  Export game
+                </button>
+              </details>
+            )}
             {!file && s.ai && (
               <div className="prompt">
                 <input
@@ -531,7 +779,8 @@ export default function Arcade() {
             )}
             {file && (
               <label>
-                Single .html file up to 1 MB, with all assets included
+                Single .html file up to 1 MB. Include every asset in the file.
+                External requests and storage are restricted.
                 <input
                   type="file"
                   accept=".html,.htm"
@@ -563,7 +812,12 @@ export default function Arcade() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (member())
-                  run("publish", { ...d, html: file ? d.html : "" });
+                  run("publish", {
+                    ...d,
+                    jam: page === "Jam",
+                    kind: imported ? "cartridge" : "studio",
+                    html: file ? d.html : "",
+                  });
               }}
             >
               <label>
@@ -626,6 +880,10 @@ export default function Arcade() {
                   </label>
                 </div>
               )}
+              <p className="fine">
+                Only publish work you can share. Your game file, handle and
+                comments will be public. Keep personal information out of them.
+              </p>
               {preview && <Player {...d} html={file ? d.html : ""} />}
               <div className="actions">
                 <button
@@ -646,17 +904,39 @@ export default function Arcade() {
               </div>
             </form>
           </section>
-        ) : game ? (
+        ) : !loading && game ? (
           <section className="narrow">
             <a href="#Discover">
               <ArrowLeft />
               Discover
             </a>
-            {notice && <p className="badge">{notice}</p>}
-            <h2>{game.title}</h2>
+            {notice && (
+              <p role="status" className="badge">
+                {notice}
+              </p>
+            )}
+            <div className="row">
+              <h2>{game.title}</h2>
+              <button onClick={() => copyGame(game.id)}>
+                <Link2 />
+                {copyLabel}
+              </button>
+            </div>
             <p>
               @{game.author} · {game.description}
             </p>
+            {!!game.uploaded && (
+              <small>
+                Community HTML game. Never enter passwords or personal
+                information in the player.
+              </small>
+            )}
+            {!!game.jam && (
+              <a className="jamLink" href="#Jam">
+                <Gamepad2 />
+                Enter the One Button Jam
+              </a>
+            )}
             {playing ? (
               <Player {...game} html={s.html} />
             ) : (
@@ -737,11 +1017,11 @@ export default function Arcade() {
               ))}
           </section>
         ) : (
-          <p>{s.id === 0 ? "Game unavailable." : "Loading game…"}</p>
+          <p>{loading ? "Loading game…" : "Game unavailable."}</p>
         )}
         <footer>
           <CodeXml />
-          <a href="https://github.com/Sullycase/bitcade">
+          <a href="https://github.com/agnostify/bitcade">
             Bitcade · Free & open source · MIT
           </a>
         </footer>
@@ -750,49 +1030,161 @@ export default function Arcade() {
         <div className="row">
           <h2>
             <Alien />
-            {auth === "signup" ? "Sign up" : "Log in"}
+            {
+              (
+                {
+                  signup: "Sign up",
+                  login: "Log in",
+                  sendCode: "Add recovery email",
+                  verify: "Verify email",
+                  forgot: "Forgot password?",
+                  reset: "Reset password",
+                  ready: "Account created",
+                } as Record<string, string>
+              )[auth]
+            }
           </h2>
           <button aria-label="Close" onClick={() => sign("")}>
             <X />
           </button>
         </div>
-        <form onSubmit={(e) => submit(e, auth)}>
-          <label>
-            Handle
-            <input
-              name="name"
-              autoComplete="username"
-              required
-              minLength={3}
-              maxLength={20}
-            />
-          </label>
-          <label>
-            Password
-            <input
-              name="password"
-              type="password"
-              autoComplete={
-                auth === "login" ? "current-password" : "new-password"
-              }
-              required
-              minLength={8}
-              maxLength={128}
-              placeholder="At least 8 characters"
-            />
-          </label>
+        <form key={auth} onSubmit={(e) => submit(e, auth)}>
+          {mailNotice && (
+            <p className="fine" role="status">
+              {mailNotice}
+            </p>
+          )}
+          {auth === "signup" && (
+            <p className="fine">
+              Your handle is public.{" "}
+              {s.mailEnabled
+                ? "Verify a private email to recover your account."
+                : "Keep your password safe. Email recovery is unavailable."}
+            </p>
+          )}
+          {(auth === "signup" || auth === "login") && (
+            <label>
+              {auth === "login" && s.mailEnabled
+                ? "Handle or verified email"
+                : "Handle"}
+              <input
+                name="name"
+                autoComplete="username"
+                required
+                minLength={3}
+                maxLength={auth === "login" ? 254 : 20}
+              />
+            </label>
+          )}
+          {s.mailEnabled && ["signup", "sendCode", "forgot"].includes(auth) && (
+            <label>
+              {auth === "signup" ? "Email (optional)" : "Email"}
+              <input
+                type="email"
+                name="email"
+                autoComplete="email"
+                maxLength={254}
+                defaultValue={address}
+                required={auth !== "signup"}
+              />
+            </label>
+          )}
+          {(auth === "verify" || auth === "reset") && (
+            <>
+              <input type="hidden" name="email" value={address} />
+              <label>
+                Eight-digit code
+                <input
+                  name="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{8}"
+                  maxLength={8}
+                  required
+                />
+              </label>
+              <p className="fine">The code expires in 10 minutes.</p>
+            </>
+          )}
+          {["signup", "login", "reset"].includes(auth) && (
+            <label>
+              {auth === "reset" ? "New password" : "Password"}
+              <input
+                name="password"
+                type="password"
+                autoComplete={
+                  auth === "login" ? "current-password" : "new-password"
+                }
+                required
+                minLength={8}
+                maxLength={128}
+                placeholder="At least 8 characters"
+              />
+            </label>
+          )}
           {error && <p role="alert">{error}</p>}
-          <button disabled={busy} className="primary">
-            {auth === "signup" ? "Create account" : "Log in"}
-          </button>
-          <button
-            type="button"
-            onClick={() => sign(auth === "signup" ? "login" : "signup")}
-          >
-            {auth === "signup"
-              ? "Already a member? Log in"
-              : "New here? Sign up"}
-          </button>
+          {auth === "ready" ? (
+            <button type="button" className="primary" onClick={() => sign("")}>
+              Continue
+            </button>
+          ) : (
+            <button disabled={busy} className="primary">
+              {
+                (
+                  {
+                    signup: "Create account",
+                    login: "Log in",
+                    sendCode: "Send code",
+                    verify: "Verify email",
+                    forgot: "Send reset code",
+                    reset: "Change password",
+                  } as Record<string, string>
+                )[auth]
+              }
+            </button>
+          )}
+          {auth === "login" && s.mailEnabled && (
+            <button
+              type="button"
+              onClick={() => {
+                mailTell("");
+                sign("forgot");
+              }}
+            >
+              Forgot password?
+            </button>
+          )}
+          {(auth === "signup" || auth === "login" || auth === "forgot") && (
+            <button
+              type="button"
+              onClick={() => {
+                mailTell("");
+                sign(auth === "login" ? "signup" : "login");
+              }}
+            >
+              {auth === "signup"
+                ? "Already a member? Log in"
+                : auth === "forgot"
+                  ? "Back to log in"
+                  : "New here? Sign up"}
+            </button>
+          )}
+          {(auth === "verify" || auth === "reset") && (
+            <button
+              type="button"
+              onClick={() => {
+                mailTell("");
+                sign(auth === "verify" ? "sendCode" : "forgot");
+              }}
+            >
+              Request a new code
+            </button>
+          )}
+          {auth === "verify" && (
+            <button type="button" onClick={() => sign("")}>
+              Verify later
+            </button>
+          )}
         </form>
       </dialog>
     </>
