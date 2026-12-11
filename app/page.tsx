@@ -1143,6 +1143,21 @@ export default function Arcade() {
               }
             </button>
           )}
+          {(auth === "sendCode" || auth === "forgot") && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={(event) => {
+                const form = event.currentTarget.form;
+                if (!form?.reportValidity()) return;
+                addressTo(String(new FormData(form).get("email")));
+                mailTell("");
+                sign(auth === "sendCode" ? "verify" : "reset");
+              }}
+            >
+              I already have a code
+            </button>
+          )}
           {auth === "login" && s.mailEnabled && (
             <button
               type="button"
