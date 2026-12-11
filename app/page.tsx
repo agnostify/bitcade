@@ -296,7 +296,7 @@ export default function Arcade() {
       // Guest starts only need the public file. The game page already has
       // the catalog and discussion, and only members affect rankings.
       if (action === "play" && !s.user && s.id) {
-        const html = game?.uploaded ? await publicGame(s.id) : undefined;
+        const html = await publicGame(s.id);
         if (request === requested.current) {
           set({ ...s, html });
           play(true);

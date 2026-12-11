@@ -33,13 +33,13 @@ try {
     console.table(
       await run(`
  WITH published AS (
- SELECT g.author,r.kind,g.id,EXISTS(SELECT 1 FROM plays v WHERE v.game=g.id AND v.name<>g.author AND v.name<>'bitcade_jam') AS played
+ SELECT g.author,r.kind,g.id,EXISTS(SELECT 1 FROM plays v WHERE v.game=g.id AND v.name<>g.author AND v.name NOT IN ('bitcade_jam','bitcade_mail_qa')) AS played
  FROM games g JOIN releases r ON g.id=r.game WHERE NOT EXISTS (SELECT 1 FROM hidden h WHERE h.game=g.id AND h.post=0)
  )
  SELECT c.source,COUNT(DISTINCT c.name) signups,COUNT(DISTINCT p.author) creators,
  COUNT(DISTINCT CASE WHEN p.kind IN ('html','cartridge','jam-html','jam-cartridge') THEN p.author END) uploaders,
  COUNT(p.id) games,COUNT(DISTINCT CASE WHEN p.played THEN p.author END) creators_with_players
- FROM creators c LEFT JOIN published p ON p.author=c.name WHERE c.name<>'bitcade_jam' GROUP BY c.source`),
+ FROM creators c LEFT JOIN published p ON p.author=c.name WHERE c.name NOT IN ('bitcade_jam','bitcade_mail_qa') GROUP BY c.source`),
     );
   else {
     const game = Number(g),

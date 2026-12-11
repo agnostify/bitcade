@@ -3,7 +3,15 @@ import { promisify } from "node:util";
 import { NextRequest, NextResponse } from "next/server";
 import { mailEnabled, requestCode, confirmCode, validEmail } from "./mail";
 import { worlds } from "../games";
-import { first, query, beta, uploads, shareRead } from "./storage";
+import {
+  first,
+  query,
+  beta,
+  uploads,
+  shareRead,
+  startSession,
+  publishGame,
+} from "./storage";
 const random = () => randomBytes(32).toString("hex");
 const digest = (v: string) => createHash("sha256").update(v).digest("hex");
 const fail = (error: string, status = 400) =>
@@ -215,12 +223,8 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         return fail("Check your handle and password.");
       cookie = random();
       user = name;
-      await query(
-        "INSERT INTO sessions VALUES(?,?,?)",
-        digest(cookie),
-        user,
-        Date.now() + 2592000000,
-      );
+      if (!(await startSession(digest(cookie), user, salt)))
+        return fail("Your password changed. Log in again.");
     } else if (action === "logout") {
       await query("DELETE FROM sessions WHERE token=?", token);
       user = "";
@@ -286,24 +290,16 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         html.includes("\0")
       )
         return fail("Check the game details and file size.");
-      id = Number(
-        (
-          await first(
-            "INSERT INTO games(title,description,author,world,mode,speed,html) VALUES(?,?,?,?,?,?,?) RETURNING id",
-            title,
-            description,
-            user,
-            Number(world),
-            Number(mode),
-            Number(speed),
-            html,
-          )
-        ).id,
-      );
-      await query(
-        "INSERT INTO releases VALUES(?,?,?)",
-        id,
-        Date.now(),
+      id = await publishGame(
+        [
+          title,
+          description,
+          user,
+          Number(world),
+          Number(mode),
+          Number(speed),
+          html,
+        ],
         (b.jam === true ? "jam-" : "") +
           (html
             ? "html"
@@ -410,7 +406,11 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
     ? (
         await shareRead("posts:" + id, () =>
           query(
-            `SELECT * FROM posts p WHERE game=? AND ${visiblePost} ORDER BY id DESC LIMIT 500`,
+            `WITH recent AS (SELECT * FROM posts p WHERE game=? AND ${visiblePost} ORDER BY id DESC LIMIT 500)
+             SELECT * FROM recent UNION ALL
+             SELECT * FROM posts p WHERE game=? AND ${visiblePost} AND id IN (SELECT parent FROM recent)
+             AND id NOT IN (SELECT id FROM recent) ORDER BY id DESC`,
+            id,
             id,
           ),
         )

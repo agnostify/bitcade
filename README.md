@@ -48,9 +48,9 @@ Hosted HTML uploads require a configured player. The production deployment disab
 
 Email is optional. Enable it by configuring RESEND_API_KEY on the server and changing the sender in app/api/mail.ts to an address on a verified domain you control. Never put the key in source, browser code or a public environment variable. The production deployment sends only verification and password reset codes. A user can add their email from the profile later. Only a verified address can be used to log in or recover a password. A successful reset signs the player out everywhere.
 
-Codes expire after ten minutes and allow five attempts. A second send to the same address for the same purpose must wait a minute. The app allows up to 70 verification emails and 80 total attempts per UTC day to leave room on a shared sender. Other apps may consume that allowance first. A provider outage or quota limit leaves handle signup and login available.
+Codes expire after ten minutes and allow five attempts. A second send to the same address for the same purpose must wait a minute. Each account gets up to three sends per purpose per UTC day. The app allows up to 70 verification emails and 80 total attempts per UTC day to leave room on a shared sender. Other apps may consume that allowance first. A provider outage or quota limit leaves handle signup and login available.
 
-After a local build run `node test-launch.mjs --load` and `node test-launch.mjs --postgres --load`. These use an isolated test inbox and database on loopback. Neither sends real mail. Each starts 1,000 guest workflows together and checks the content of each response. The SQLite run fetches the HTML file for each start. Add `--cold` to include a new page-data request per player. The Postgres rehearsal loads the Studio game page without a public file host. These tests measure local launch capacity, not the production network or simultaneous browser rendering.
+After a local build run `node test-launch.mjs --load` and `node test-launch.mjs --postgres --load`. These use an isolated test inbox and database on loopback. Neither sends real mail. Each starts 1,000 guest workflows together and checks the content of each response. The SQLite run fetches the HTML file for each start. Add `--cold` to include a new page-data request per player. The Postgres rehearsal loads a Studio game without a public file host. Build with NEXT_PUBLIC_PLAYER_ORIGIN set to exercise Postgres with real HTML files instead. These tests measure local launch capacity, not the production network or simultaneous browser rendering.
 
 ## License
 
@@ -93,6 +93,6 @@ Moderation changes appear on the next page load. A previously requested public g
 
 ### Operating the beta
 
-The operator can run `node moderate.mjs list` or `node moderate.mjs metrics` against Postgres in an authorized environment with BITCADE_POSTGRES=1 and a server-side DATABASE_URL. The metrics report groups signup sources, visible publications and unique file uploaders. It excludes the starter account bitcade_jam. No tracking pixel or third-party advertising cookie is required.
+The operator can run `node moderate.mjs list` or `node moderate.mjs metrics` against Postgres in an authorized environment with BITCADE_POSTGRES=1 and a server-side DATABASE_URL. The metrics report groups signup sources, visible publications and unique file uploaders. It excludes the starter account bitcade_jam and the reserved mail test account bitcade_mail_qa. No tracking pixel or third-party advertising cookie is required.
 
 Before a larger rollout, test database recovery and staff the report queue. The catalog still returns all visible game metadata. Paginate it as the number of games grows. A play downloads the game once and the game loop stays on the device. Simultaneous public reads can share a database query. The uploaded file has a dedicated public route with a ten-second cache on Vercel. Personalized responses are never cached.

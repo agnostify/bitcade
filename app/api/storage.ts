@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS creators(name TEXT PRIMARY KEY,source TEXT,joined BIG
 CREATE TABLE IF NOT EXISTS releases(game INTEGER PRIMARY KEY,created BIGINT,kind TEXT);
 CREATE TABLE IF NOT EXISTS mailboxes(name TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS challenges(email TEXT,kind TEXT,name TEXT NOT NULL,proof TEXT NOT NULL,created BIGINT NOT NULL,attempts INTEGER NOT NULL,PRIMARY KEY(email,kind));
+CREATE TABLE IF NOT EXISTS mail_by_user(day INTEGER,name TEXT,kind TEXT,sent INTEGER NOT NULL,PRIMARY KEY(day,name,kind));
 CREATE TABLE IF NOT EXISTS mail_usage(day INTEGER PRIMARY KEY,sent INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS challenges_age ON challenges(created);
 CREATE INDEX IF NOT EXISTS sessions_owner ON sessions(name);
@@ -51,14 +52,14 @@ async function init() {
     }));
     // New cold instances can skip all DDL once this version has been initialized.
     const [status] =
-      await pg`SELECT to_regclass('public.bitcade_v2') AS version`;
+      await pg`SELECT to_regclass('public.bitcade_v3') AS version`;
     if (status.version) return;
     await pg.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(371521)`;
       await tx.unsafe(schema).simple();
       for (const [i, title] of worlds.entries())
         await tx`INSERT INTO games VALUES(${i + 1},${title},${starters[i]},'bitcade',${i},${[0, 1, 2, 1, 2, 0][i]},2,'') ON CONFLICT DO NOTHING`;
-      await tx`CREATE TABLE IF NOT EXISTS bitcade_v2(version INTEGER PRIMARY KEY)`;
+      await tx`CREATE TABLE IF NOT EXISTS bitcade_v3(version INTEGER PRIMARY KEY)`;
     });
   } else {
     const folder = process.env.BITCADE_DATA || "data";
@@ -155,5 +156,50 @@ export async function finishReset(
   } catch (e) {
     db.exec("ROLLBACK");
     throw e;
+  }
+}
+
+// Use the password version verified during login. A concurrent reset either
+// invalidates this session or changes the version before insertion.
+export async function startSession(token: string, name: string, salt: string) {
+  const statement =
+    "INSERT INTO sessions(token,name,expires) SELECT CAST(? AS TEXT),name,CAST(? AS BIGINT) FROM users WHERE name=? AND salt=?" +
+    (hosted ? " FOR UPDATE" : "");
+  return (
+    (await query(statement, token, Date.now() + 2592000000, name, salt))
+      .changes > 0
+  );
+}
+
+// A publish writes both the game and its source. They must become visible
+// together, including when the release insert fails.
+export async function publishGame(
+  game: [string, string, string, number, number, number, string],
+  kind: string,
+) {
+  const insert =
+    "INSERT INTO games(title,description,author,world,mode,speed,html) VALUES(?,?,?,?,?,?,?) RETURNING id";
+  if (pool) {
+    let i = 0;
+    return pool.begin(async (tx) => {
+      const [row] = await tx.unsafe(
+        insert.replace(/\?/g, () => "$" + ++i),
+        game,
+      );
+      const id = Number(row.id);
+      await tx`INSERT INTO releases VALUES(${id},${Date.now()},${kind})`;
+      return id;
+    });
+  }
+  const db = local!;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const id = Number(db.prepare(insert).get(...game)!.id);
+    db.prepare("INSERT INTO releases VALUES(?,?,?)").run(id, Date.now(), kind);
+    db.exec("COMMIT");
+    return id;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
   }
 }

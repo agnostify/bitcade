@@ -5,6 +5,7 @@ const request = (url, options) =>
   arcadeFetch(url, options, () => {
     retries++;
   });
+import { DatabaseSync } from "node:sqlite";
 import { chromium, expect } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync } from "node:fs";
@@ -152,16 +153,68 @@ try {
   await login.locator(".primary").click();
   await expect(login).not.toBeVisible();
   assert.equal((await (await other.request.get(url)).json()).user, "tester");
-  const failed = await (
-    await send({
+  const failedResponse = await phone.request.post(url, {
+    headers: { origin: base },
+    data: {
       action: "signup",
       name: "failed_mail",
       password,
       email: "full@example.test",
-    })
-  ).json();
+    },
+  });
+  const failed = await failedResponse.json();
   assert.equal(failed.mailError, true);
   assert.equal(failed.user, "failed_mail");
+  for (let i = 0; i < 3; i++) {
+    const result = await phone.request.post(url, {
+      headers: { origin: base },
+      data: { action: "sendCode", email: "second" + i + "@example.test" },
+    });
+    assert.equal(result.status(), i === 2 ? 400 : 200);
+  }
+  assert.equal(delivered.length, 4);
+  const local = pg ? null : new DatabaseSync(dir + "/arcade.sqlite");
+  const exec = async (sql) => (pg ? db.exec(sql) : local.exec(sql));
+  await exec("INSERT INTO releases VALUES(7,0,'fixture')");
+  const create = {
+    action: "publish",
+    title: "Rollback check",
+    description: "Tap",
+    world: 1,
+    mode: 0,
+    speed: 1,
+  };
+  const rejected = await other.request.post(url, {
+    headers: { origin: base },
+    data: create,
+  });
+  assert.equal(rejected.status(), 503);
+  assert.equal(
+    (await (await fetch(url)).json()).games.some(
+      (g) => g.title === create.title,
+    ),
+    false,
+  );
+  await exec("DELETE FROM releases WHERE game=7");
+  await exec(
+    "INSERT INTO posts(game,author,body,subject,parent,created) VALUES " +
+      Array.from(
+        { length: 502 },
+        (_, n) =>
+          "(1,'tester','message " + n + "',''," + (n === 501 ? 1 : 0) + ",0)",
+      ).join(","),
+  );
+  const thread = await (await fetch(url + "?id=1")).json();
+  assert.ok(thread.posts.some((post) => post.parent === 1));
+  assert.ok(thread.posts.some((post) => post.id === 1));
+  await exec("INSERT INTO hidden VALUES(1,0)");
+  assert.equal((await fetch(url + "/game?id=1")).status, 404);
+  await exec("DELETE FROM hidden WHERE game=1");
+  assert.equal((await fetch(url + "/game?id=1")).status, 200);
+  local?.close();
+  console.log(
+    "Passed send budget, publish rollback, old thread parent and guest visibility",
+  );
   assert.equal((await (await fetch(url)).json()).user, "");
   console.log(
     "Passed signup, private verified email, incorrect code, forgot, reset, session revocation, single-use code, email login and unavailable provider",
@@ -203,10 +256,13 @@ try {
             assert.equal(info.user, "");
             assert.equal(info.html, undefined);
           }
-          if (state.uploads) {
+          {
             const game = await request(url + "/game?id=" + id);
             assert.equal(game.headers.get("set-cookie"), null);
-            assert.equal((await game.json()).html, file.trim());
+            assert.equal(
+              (await game.json()).html,
+              state.uploads ? file.trim() : "",
+            );
           }
           durations.push(performance.now() - t);
         } catch (error) {

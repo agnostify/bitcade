@@ -59,12 +59,21 @@ export async function requestCode(
           error: true,
         };
   // Leave room for other Agnostify mail and reserve the last ten for recovery.
-  const allowed = await query(
-    "INSERT INTO mail_usage VALUES(?,1) ON CONFLICT(day) DO UPDATE SET sent=mail_usage.sent+1 WHERE mail_usage.sent<?",
-    Math.floor(now / 86400000),
-    reset ? 80 : 70,
-  );
+  const day = Math.floor(now / 86400000);
   try {
+    await query("DELETE FROM mail_by_user WHERE day<?", day - 1);
+    const personal = await query(
+      "INSERT INTO mail_by_user VALUES(?,?,?,1) ON CONFLICT(day,name,kind) DO UPDATE SET sent=mail_by_user.sent+1 WHERE mail_by_user.sent<3",
+      day,
+      name,
+      kind,
+    );
+    if (!personal.changes) throw Error();
+    const allowed = await query(
+      "INSERT INTO mail_usage VALUES(?,1) ON CONFLICT(day) DO UPDATE SET sent=mail_usage.sent+1 WHERE mail_usage.sent<?",
+      day,
+      reset ? 80 : 70,
+    );
     if (!allowed.changes) throw Error();
     const subject = reset
       ? "Reset your Bitcade password"
