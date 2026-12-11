@@ -42,12 +42,14 @@ export async function requestCode(
   const code = String(randomInt(10000000, 100000000));
   const proof = digest(kind, email, name, code);
   await query("DELETE FROM challenges WHERE created<=?", now - 600000);
+  // The cooldown is separate from the usable code. Never replace a delivered
+  // code until the quota checks pass and the provider accepts its successor.
   const inserted = await query(
     "INSERT INTO challenges(email,kind,name,proof,created,attempts) VALUES(?,?,?,?,?,0) ON CONFLICT(email,kind) DO UPDATE SET name=excluded.name,proof=excluded.proof,created=excluded.created,attempts=0 WHERE challenges.created<=?",
     email,
-    kind,
+    "cooldown-" + kind,
     name,
-    proof,
+    "",
     now,
     now - 60000,
   );
@@ -59,12 +61,21 @@ export async function requestCode(
           error: true,
         };
   // Leave room for other Agnostify mail and reserve the last ten for recovery.
-  const allowed = await query(
-    "INSERT INTO mail_usage VALUES(?,1) ON CONFLICT(day) DO UPDATE SET sent=mail_usage.sent+1 WHERE mail_usage.sent<?",
-    Math.floor(now / 86400000),
-    reset ? 80 : 70,
-  );
+  const day = Math.floor(now / 86400000);
   try {
+    await query("DELETE FROM mail_by_user WHERE day<?", day - 1);
+    const personal = await query(
+      "INSERT INTO mail_by_user VALUES(?,?,?,1) ON CONFLICT(day,name,kind) DO UPDATE SET sent=mail_by_user.sent+1 WHERE mail_by_user.sent<3",
+      day,
+      name,
+      kind,
+    );
+    if (!personal.changes) throw Error();
+    const allowed = await query(
+      "INSERT INTO mail_usage VALUES(?,1) ON CONFLICT(day) DO UPDATE SET sent=mail_usage.sent+1 WHERE mail_usage.sent<?",
+      day,
+      reset ? 80 : 70,
+    );
     if (!allowed.changes) throw Error();
     const subject = reset
       ? "Reset your Bitcade password"
@@ -97,8 +108,15 @@ export async function requestCode(
       },
     );
     if (!response.ok) throw Error();
+    await query(
+      "INSERT INTO challenges(email,kind,name,proof,created,attempts) VALUES(?,?,?,?,?,0) ON CONFLICT(email,kind) DO UPDATE SET name=excluded.name,proof=excluded.proof,created=excluded.created,attempts=0 WHERE challenges.created < excluded.created",
+      email,
+      kind,
+      name,
+      proof,
+      now,
+    );
   } catch {
-    await query("DELETE FROM challenges WHERE proof=?", proof);
     return failed;
   }
   return {

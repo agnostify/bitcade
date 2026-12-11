@@ -10,12 +10,11 @@ export async function GET(req: NextRequest) {
       { error: "Game unavailable." },
       { status: 404, headers: { "Cache-Control": "no-store" } },
     );
-  if (!uploads || !Number.isSafeInteger(id) || id < 1 || id > 2147483647)
-    return missing();
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) return missing();
   try {
     const game = await shareRead("file:" + id, () =>
       first(
-        "SELECT html FROM games WHERE id=? AND html!='' AND NOT EXISTS(SELECT 1 FROM hidden WHERE game=? AND post=0)",
+        `SELECT html FROM games WHERE id=? ${uploads ? "" : "AND html=''"} AND NOT EXISTS(SELECT 1 FROM hidden WHERE game=? AND post=0)`,
         id,
         id,
       ),
@@ -26,7 +25,9 @@ export async function GET(req: NextRequest) {
       {
         headers: {
           "Cache-Control": "private, no-store",
-          "Vercel-CDN-Cache-Control": "public, max-age=10",
+          "Vercel-CDN-Cache-Control": game.html
+            ? "public, max-age=10"
+            : "no-store",
           "X-Content-Type-Options": "nosniff",
         },
       },
