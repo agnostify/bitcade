@@ -988,6 +988,7 @@ export default function Arcade() {
                   : ""
               }
               launch={() => run("play")}
+              loadFile={() => publicGame(game.id)}
               stop={() => play(false)}
               member={member}
               save={(opts) => run("settings", opts)}

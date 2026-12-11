@@ -22,6 +22,7 @@ type Props = {
   busy: boolean;
   invite: string;
   launch: () => Promise<unknown>;
+  loadFile: () => Promise<string>;
   stop: () => void;
   member: () => boolean;
   save: (options: Options) => Promise<unknown>;
@@ -35,6 +36,7 @@ export function Arena({
   busy,
   invite,
   launch,
+  loadFile,
   stop,
   member,
   save,
@@ -43,7 +45,7 @@ export function Arena({
     [code, enter] = useState(invite),
     [issue, warn] = useState(""),
     [pending, wait] = useState(false),
-    [match, connect] = useState<Match>(),
+    [match, connect] = useState<{ room: Match; file?: string }>(),
     [revision, update] = useState(0);
   const refresh = () => update((v) => v + 1);
   const mounted = useRef(true);
@@ -58,10 +60,11 @@ export function Arena({
     wait(true);
     warn("");
     try {
-      if (!(await launch())) return;
+      const file = game.uploaded ? await loadFile() : undefined;
+      if (!mounted.current) return;
       const m = await requestArena<Match>(game.id, op, { code });
       if (!mounted.current) return;
-      connect(m);
+      connect({ room: m, file });
       history.replaceState(null, "", "#game/" + game.id + "/duel/" + m.code);
     } catch (e) {
       if (!mounted.current) return;
@@ -85,9 +88,9 @@ export function Arena({
       {match ? (
         <Duel
           game={game}
-          html={html}
+          html={match.file}
           user={user}
-          initial={match}
+          initial={match.room}
           onClose={close}
           refresh={refresh}
         />

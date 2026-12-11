@@ -200,10 +200,39 @@ try {
   await send(a, id, "sync", { code: room.code }, 404);
   const tie = await send(a, id, "create");
   const pair = { code: tie.code };
+  const players = async (id) =>
+    (await (await fetch(origin + "/api")).json()).games.find((g) => g.id === id)
+      .players;
   await send(b, id, "join", pair);
   assert.equal((await send(b, id, "start", pair)).start, 0);
+  assert.equal(await players(id), 0);
+  // The countdown and its two activity records must commit together.
+  await sql("ALTER TABLE plays RENAME TO offline_plays");
+  try {
+    await send(a, id, "start", pair, 503);
+  } finally {
+    await sql("ALTER TABLE offline_plays RENAME TO plays");
+  }
+  assert.equal((await send(a, id, "sync", pair)).start, 0);
   const countdown = await send(a, id, "start", pair);
   assert.equal((await send(a, id, "start", pair)).start, countdown.start);
+  assert.equal(await players(id), 2);
+  // An interrupted save must not acknowledge a score that missed the board.
+  await sql(
+    "UPDATE duel_rooms SET start_at=" +
+      (Date.now() - 10000) +
+      " WHERE game=" +
+      id,
+  );
+  await sql("ALTER TABLE scores RENAME TO offline_scores");
+  try {
+    await send(a, id, "sync", { ...pair, score: 4 }, 503);
+  } finally {
+    await sql("ALTER TABLE offline_scores RENAME TO scores");
+  }
+  assert.equal((await send(a, id, "sync", pair)).hostBest, 0);
+  assert.equal((await send(a, id, "sync", { ...pair, score: 4 })).hostBest, 4);
+  assert.equal((await send(guest, id, "board")).all[0].points, 4);
   await sql(
     "UPDATE duel_rooms SET start_at=" +
       (Date.now() - 60000) +
@@ -309,11 +338,18 @@ try {
   await expect(b.getByLabel("Room code")).toHaveValue(code);
   await button(b, "Join room").click();
   await expect(b.locator(".seat")).toContainText("@mint");
-  await send(c, game, "join", { code }, 404);
+  await c.goto(a.url(), { waitUntil: "networkidle" });
+  await button(c, "Join room").click();
+  await expect(c.locator(".roomPanel [role=alert]")).toContainText(
+    "Room closed",
+  );
+  // Only the earlier HTML solo launch counts before the host starts.
+  assert.equal(await players(game), file ? 1 : 0);
   await send(c, game, "sync", { code }, 404);
   await send(a, game === 1 ? 2 : 1, "sync", { code }, 404);
   await button(a, "Start duel").click();
   await expect(a.locator(".outcome")).toBeVisible();
+  assert.equal(await players(game), 2);
   await expect(a.locator("canvas,iframe")).toHaveCount(0);
   assert.equal(
     (await send(b, game, "sync", { code, score: 999 })).guestBest,

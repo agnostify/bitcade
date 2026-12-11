@@ -97,14 +97,17 @@ async function init() {
     );
   }
 }
+function ensureReady() {
+  return (ready ??= init().catch((e) => {
+    ready = undefined;
+    throw e;
+  }));
+}
 export async function query(
   statement: string,
   ...params: Param[]
 ): Promise<Result> {
-  await (ready ??= init().catch((e) => {
-    ready = undefined;
-    throw e;
-  }));
+  await ensureReady();
   if (pool) {
     let index = 0;
     const result = await pool.unsafe<RecordRow[]>(
@@ -120,6 +123,38 @@ export async function query(
 }
 export async function first(q: string, ...params: Param[]) {
   return (await query(q, ...params)).rows[0];
+}
+
+export type Statement = [string, ...Param[]];
+
+// The dependent INSERT reads from "changed", the one updated room (or none).
+// Keep both writes atomic in a single round trip on hosted PostgreSQL.
+export async function updateRoom(change: Statement, record?: Statement) {
+  if (!record) return first(...change);
+  const [sql, ...params] = change;
+  const [insert, ...values] = record;
+  if (hosted)
+    return first(
+      `WITH changed AS (${sql}), recorded AS (${insert}) SELECT * FROM changed`,
+      ...params,
+      ...values,
+    );
+  // Keep both statements synchronous on SQLite's shared connection.
+  await ensureReady();
+  const db = local!;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const room = db.prepare(sql).get(...params) as RecordRow | undefined;
+    if (room)
+      db.prepare(
+        `WITH changed AS (SELECT * FROM duel_rooms WHERE code=?) ${insert}`,
+      ).run(room.code, ...values);
+    db.exec("COMMIT");
+    return room;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
 
 export const beta =

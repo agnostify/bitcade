@@ -1,6 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { first, query, shareRead, uploads } from "./storage";
+import {
+  first,
+  query,
+  shareRead,
+  uploads,
+  updateRoom,
+  type Statement,
+} from "./storage";
 import { codePattern, roundMs, validScore, type Match } from "../competition";
 
 export const visible = `NOT EXISTS(SELECT 1 FROM hidden WHERE game=g.id AND post=0) ${uploads ? "" : "AND g.html=''"}`;
@@ -20,14 +27,18 @@ const ttl = 10 * 60 * 1000;
 
 // One row per player per game. A lower, later or repeated submission cannot
 // erase a personal best. A week rolls over lazily on the first new result.
-async function saveBest(
+function bestScore(
   game: number,
   user: string,
   score: number,
   now: number,
-) {
-  await query(
-    `INSERT INTO scores(game,name,best,week,weekly) VALUES(?,?,?,?,?)
+  duel = false,
+): Statement {
+  const source = duel
+    ? "SELECT ?,?,?,?,? FROM changed WHERE locked=0"
+    : "VALUES(?,?,?,?,?)";
+  return [
+    `INSERT INTO scores(game,name,best,week,weekly) ${source}
     ON CONFLICT(game,name) DO UPDATE SET
       best=CASE WHEN excluded.best>scores.best THEN excluded.best ELSE scores.best END,
       weekly=CASE WHEN excluded.week>scores.week OR (excluded.week=scores.week AND excluded.weekly>scores.weekly)
@@ -39,7 +50,7 @@ async function saveBest(
     score,
     weekOf(now),
     score,
-  );
+  ];
 }
 async function board(game: number, now: number) {
   const week = weekOf(now);
@@ -92,7 +103,7 @@ export async function arena(
       ))
     )
       return reject("Start this game again to save scores.", 403);
-    await saveBest(id, user, score, now);
+    await query(...bestScore(id, user, score, now));
     return respond({ saved: true });
   }
   if (!game.duels) return reject("Duels are off.", 403);
@@ -130,14 +141,26 @@ export async function arena(
       now,
     );
   } else if (op === "start") {
-    await query(
-      `UPDATE duel_rooms SET start_at=?,expires=? WHERE code=? AND game=? AND host=? AND guest<>'' AND start_at=0 AND expires>?`,
-      now + 5000,
-      now + ttl,
-      code,
-      id,
-      user,
-      now,
+    // A failed join or an abandoned lobby is not a play. Count both seats
+    // exactly once when the host successfully starts the countdown.
+    await updateRoom(
+      [
+        `UPDATE duel_rooms SET start_at=?,expires=? WHERE code=? AND game=? AND host=? AND guest<>'' AND start_at=0 AND expires>? RETURNING *`,
+        now + 5000,
+        now + ttl,
+        code,
+        id,
+        user,
+        now,
+      ],
+      [
+        `INSERT INTO plays(game,name,played)
+          SELECT game,host,CAST(? AS BIGINT) FROM changed
+          UNION ALL SELECT game,guest,CAST(? AS BIGINT) FROM changed WHERE guest<>''
+          ON CONFLICT(game,name) DO UPDATE SET played=excluded.played`,
+        now,
+        now,
+      ],
     );
   } else if (op === "leave") {
     // The host owns the invite. A departing guest only frees their seat.
@@ -193,19 +216,19 @@ export async function arena(
       now < until + grace &&
       score > Number(room[side])
     ) {
-      const updated = await first(
-        `UPDATE duel_rooms SET ${side}=? WHERE game=? AND code=? AND ${side}<? AND start_at=? AND locked=0 AND expires>? RETURNING *`,
-        score,
-        id,
-        code,
-        score,
-        start,
-        now,
+      const updated = await updateRoom(
+        [
+          `UPDATE duel_rooms SET ${side}=? WHERE game=? AND code=? AND ${side}<? AND start_at=? AND locked=0 AND expires>? RETURNING *`,
+          score,
+          id,
+          code,
+          score,
+          start,
+          now,
+        ],
+        game.boards ? bestScore(id, user, score, now, true) : undefined,
       );
-      if (updated) {
-        Object.assign(room, updated);
-        if (game.boards) await saveBest(id, user, score, now);
-      }
+      if (updated) Object.assign(room, updated);
     }
   }
   const phase: Match["phase"] = room.locked
