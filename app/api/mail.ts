@@ -42,12 +42,14 @@ export async function requestCode(
   const code = String(randomInt(10000000, 100000000));
   const proof = digest(kind, email, name, code);
   await query("DELETE FROM challenges WHERE created<=?", now - 600000);
+  // The cooldown is separate from the usable code. Never replace a delivered
+  // code until the quota checks pass and the provider accepts its successor.
   const inserted = await query(
     "INSERT INTO challenges(email,kind,name,proof,created,attempts) VALUES(?,?,?,?,?,0) ON CONFLICT(email,kind) DO UPDATE SET name=excluded.name,proof=excluded.proof,created=excluded.created,attempts=0 WHERE challenges.created<=?",
     email,
-    kind,
+    "cooldown-" + kind,
     name,
-    proof,
+    "",
     now,
     now - 60000,
   );
@@ -106,8 +108,15 @@ export async function requestCode(
       },
     );
     if (!response.ok) throw Error();
+    await query(
+      "INSERT INTO challenges(email,kind,name,proof,created,attempts) VALUES(?,?,?,?,?,0) ON CONFLICT(email,kind) DO UPDATE SET name=excluded.name,proof=excluded.proof,created=excluded.created,attempts=0 WHERE challenges.created < excluded.created",
+      email,
+      kind,
+      name,
+      proof,
+      now,
+    );
   } catch {
-    await query("DELETE FROM challenges WHERE proof=?", proof);
     return failed;
   }
   return {

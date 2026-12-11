@@ -175,6 +175,29 @@ try {
   assert.equal(delivered.length, 4);
   const local = pg ? null : new DatabaseSync(dir + "/arcade.sqlite");
   const exec = async (sql) => (pg ? db.exec(sql) : local.exec(sql));
+  // The last allowed delivery remains valid after a denied resend.
+  const lastAddress = "second1@example.test";
+  const lastCode = code();
+  await exec(
+    "UPDATE challenges SET created=created-65000 WHERE email='second1@example.test'",
+  );
+  const refused = await phone.request.post(url, {
+    headers: { origin: base },
+    data: { action: "sendCode", email: lastAddress },
+  });
+  assert.equal(refused.status(), 400);
+  assert.equal(delivered.length, 4);
+  const confirmed = await phone.request.post(url, {
+    headers: { origin: base },
+    data: { action: "verify", email: lastAddress, code: lastCode },
+  });
+  assert.equal(
+    confirmed.status(),
+    200,
+    "A denied resend must preserve the delivered code",
+  );
+  assert.equal((await confirmed.json()).verified, true);
+  console.log("Passed verification after a quota-denied resend");
   await exec("INSERT INTO releases VALUES(7,0,'fixture')");
   const create = {
     action: "publish",
