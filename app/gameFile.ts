@@ -155,15 +155,23 @@ function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
     el.setAttribute("src", asset(el.getAttribute("src")!, index));
   for (const el of doc.querySelectorAll("video[poster]"))
     el.setAttribute("poster", asset(el.getAttribute("poster")!, index));
-  // A canvas game often creates its own sprites and sounds. Resolve these
-  // paths inside the game, never on the arcade page. Ignore unrelated files.
+  // This player is offline. A web export that depends on network loaders
+  // needs the Link path, even if the requested files are also in the ZIP.
+  const scripts = [...doc.scripts]
+    .map((script) => script.textContent || "")
+    .join("\n");
+  if (/\b(?:fetch|import)\s*\(|\bXMLHttpRequest\b/.test(scripts))
+    throw Error(dynamic);
+  // A canvas game often creates its own sprites and sounds. Keep the same
+  // path available to game code even if markup also uses the file.
   const sprites: [string, string][] = [];
   for (const [name, data] of files) {
-    if (/\.wasm$/i.test(name)) throw Error(dynamic);
     if (
-      !used.has(name) &&
-      Object.hasOwn(media, name.split(".").pop()!.toLowerCase())
+      /\.wasm$/i.test(name) ||
+      (!used.has(name) && /\.(?:json|m?js|cjs)$/i.test(name))
     )
+      throw Error(dynamic);
+    if (scripts && Object.hasOwn(media, name.split(".").pop()!.toLowerCase()))
       sprites.push([name, encodeMedia(data, name)]);
   }
   if (sprites.length) {

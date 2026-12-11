@@ -162,13 +162,28 @@ try {
     "code.wasm": new Uint8Array(64),
   });
   await expect(alert).toContainText("Link");
+  for (const extra of ["levels.json", "extra.js"]) {
+    await zip({
+      "index.html": strToU8("<canvas></canvas>"),
+      [extra]: strToU8("{}"),
+    });
+    await expect(alert).toContainText("Link");
+  }
+  for (const code of [
+    "fetch('levels.json')",
+    "new XMLHttpRequest()",
+    "import('./next.js')",
+  ]) {
+    await zip({ "index.html": strToU8("<script>" + code + "</script>") });
+    await expect(alert).toContainText("Link");
+  }
   const archive = zipSync({
     "__MACOSX/._index.html": strToU8("skip"),
     "demo/index.html": strToU8(
       '<title>Tap Toy</title><link rel="stylesheet" href="styles/main.css"><script defer src="./play.js"></script><button>Tap here</button><img src="dot.png">',
     ),
     "demo/play.js": strToU8(
-      'const sprite=new Image();sprite.id="sprite";sprite.src="art/"+"hero.png";document.body.append(sprite);const music=new Audio("ding.wav");music.id="music";document.body.append(music);const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"bitcade:score",score:7},"*")}',
+      'const sprite=new Image();sprite.id="sprite";sprite.src="art/"+"hero.png";document.body.append(sprite);const copy=new Image();copy.id="copy";copy.src="dot.png";document.body.append(copy);const music=new Audio("ding.wav");music.id="music";document.body.append(music);const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"bitcade:score",score:7},"*")}',
     ),
     "demo/styles/main.css": strToU8(
       "button{color:rgb(12, 34, 56);background-image:url(../dot.png)}",
@@ -199,11 +214,14 @@ try {
   await expect(frame.locator("button")).toHaveCSS("color", "rgb(12, 34, 56)");
   await expect
     .poll(() =>
-      frame.locator("img:not(#sprite)").evaluate((img) => img.naturalWidth),
+      frame.locator("img:not([id])").evaluate((img) => img.naturalWidth),
     )
     .toBeGreaterThan(0);
   await expect
     .poll(() => frame.locator("#sprite").evaluate((img) => img.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect
+    .poll(() => frame.locator("#copy").evaluate((img) => img.naturalWidth))
     .toBeGreaterThan(0);
   await expect(frame.locator("#music")).toHaveAttribute(
     "src",
