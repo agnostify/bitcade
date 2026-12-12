@@ -57,7 +57,16 @@ export type State = {
   error?: string;
 };
 
+export const isToppleverse = (game: Pick<Game, "id" | "author" | "title">) =>
+  game.id === 8 &&
+  game.author === "toppleverse" &&
+  game.title === "Toppleverse";
+
 export const coverURL = (game: Game) =>
-  game.customCover ? "/api/cover?id=" + game.id : "/" + game.world + ".png";
+  game.customCover
+    ? "/api/cover?id=" + game.id
+    : game.uploaded && isToppleverse(game)
+      ? "/toppleverse.webp"
+      : "/" + game.world + ".png";
 export const gameLabel = (game: Game) =>
   game.link ? "External" : game.uploaded ? "Web game" : modes[game.mode];

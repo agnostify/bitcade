@@ -895,7 +895,7 @@ details {
   .challenge a {
     white-space: normal;
   }
-  .jam .primary {
+  .jam .secondary {
     width: 100%;
   }
   .narrow .actions {
@@ -1634,5 +1634,311 @@ details[open].options > summary::after {
     100% {
       transform: scale(1);
     }
+  }
+}
+
+/* Discover pairs the new release with the entry point that put it there. */
+.showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(330px, 29vw, 388px);
+  gap: 24px;
+}
+.showcase .hero {
+  min-height: 394px;
+  background-position: 60% center;
+}
+.community {
+  image-rendering: auto;
+}
+.community .shade {
+  background:
+    linear-gradient(90deg, #0e0a21eb 0%, #120d27a8 48%, transparent 92%),
+    linear-gradient(0deg, #100c27bb, transparent 60%);
+}
+.showcase .feature {
+  padding: 36px 5% 72px;
+  max-width: 100%;
+}
+.showcase h1 {
+  font-size: clamp(34px, 4vw, 60px);
+}
+.community h1,
+.community .feature p {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.community .feature p {
+  -webkit-line-clamp: 3;
+  max-width: min(100%, 39ch);
+  line-height: 1.4;
+}
+.community .badge {
+  text-transform: none;
+  letter-spacing: 0.4px;
+  font-size: 14px;
+}
+.community .badge span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.showcase .hero .primary {
+  transition: none;
+  color: #171427;
+  background: #f7f6ff;
+}
+header:has(+ main .showcase) nav .primary {
+  transition: none;
+  color: #f7f6ff;
+  background: #292835;
+}
+.showcase .slides {
+  bottom: 12px;
+  right: 12px;
+}
+.showcase .slides > button:not(.dot) {
+  min-height: 44px;
+  width: 44px;
+}
+.invite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+  border-radius: var(--large);
+  background:
+    linear-gradient(#17152611 20%, #150f25a8),
+    #191925 url(/arcade-sky.svg) center bottom / cover;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+  padding: 24px 24px 12px;
+  gap: 10px;
+}
+.invite.dragging {
+  outline: 2px dashed var(--lime);
+  outline-offset: -8px;
+}
+.invite .cartridge {
+  width: 122px;
+  height: 72px;
+  margin: 0;
+}
+.invite h2 {
+  display: block;
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -1px;
+}
+.pitch p {
+  margin: 8px auto 6px;
+  color: #e4e2f4;
+  max-width: 30ch;
+}
+.pitch strong {
+  display: inline;
+  font-size: inherit;
+  color: var(--lime);
+  white-space: nowrap;
+}
+.invite .primary {
+  min-height: 48px;
+  width: 100%;
+}
+.inviteHint {
+  font-size: 14px;
+  color: #e6e1fb;
+}
+.inviteHint span {
+  display: block;
+}
+.inviteHint .tapHint {
+  display: none;
+}
+.invite .alternatives {
+  display: flex;
+  gap: 18px;
+  font-size: 14px;
+}
+.invite .alternatives a {
+  gap: 6px;
+  text-shadow: 0 1px 3px #100c27;
+}
+.invite .alternatives svg {
+  width: 16px;
+  color: var(--lime);
+}
+.invite [role="alert"] {
+  color: #ffcfbb;
+}
+.showcase + .jam {
+  margin: 20px 0;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-color: var(--line);
+}
+.jam strong {
+  margin-right: 16px;
+}
+.challenge > strong {
+  white-space: normal;
+}
+.jam .secondary {
+  background: #302f40;
+}
+.jam span {
+  font-size: 16px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .invite a:hover {
+    text-decoration: underline;
+  }
+  .showcase .hero .primary:hover,
+  header:has(+ main .showcase) nav .primary:hover {
+    background: #d4ff97;
+    color: #11150c;
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .invite:hover .cartBody {
+    transform: translateY(-4px);
+  }
+}
+@media (pointer: coarse), (max-width: 650px) {
+  .inviteHint .dropHint {
+    display: none;
+  }
+  .inviteHint .tapHint {
+    display: block;
+  }
+}
+@media (max-width: 960px) {
+  .showcase {
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .showcase .hero {
+    min-height: 345px;
+  }
+  .invite {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 0.95fr);
+    gap: 4px 22px;
+    padding: 20px;
+  }
+  .invite .cartridge {
+    display: none;
+  }
+  .invite .pitch {
+    text-align: left;
+    grid-row: 1 / 3;
+  }
+  .pitch p {
+    margin-left: 0;
+  }
+  .invite .alternatives {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  .inviteHint {
+    grid-row: 2 / 4;
+  }
+}
+@media (max-width: 650px) {
+  .showcase .hero {
+    min-height: 348px;
+    background-position: center top;
+    background-size: auto 78%;
+  }
+  .community .shade {
+    background: linear-gradient(
+      0deg,
+      #140e2c 25%,
+      #140e2cd9 49%,
+      transparent 84%
+    );
+  }
+  .showcase .feature {
+    padding: 135px 18px 20px;
+  }
+  .showcase h1 {
+    font-size: clamp(26px, 7.4vw, 38px);
+  }
+  .community .feature p {
+    font-size: 16px;
+  }
+  .community .badge {
+    max-width: calc(100% - 122px);
+    font-size: 12px;
+    padding: 4px 8px;
+    gap: 4px;
+  }
+  .showcase .slides {
+    top: 10px;
+    right: 6px;
+    bottom: auto;
+  }
+  .showcase .hero .actions {
+    gap: 8px;
+  }
+  .showcase .hero .actions > * {
+    flex: 1;
+    padding: 0 8px;
+  }
+  .invite {
+    display: flex;
+    gap: 8px;
+    padding: 18px 16px 6px;
+  }
+  .invite .pitch {
+    text-align: center;
+  }
+  .invite h2 {
+    font-size: 24px;
+  }
+  .pitch p {
+    margin: 4px auto;
+  }
+  .inviteHint {
+    display: flex;
+    gap: 0 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .invite .alternatives {
+    margin-top: -4px;
+  }
+  .jam strong {
+    display: block;
+  }
+}
+@media (max-width: 380px) {
+  .showcase .hero .actions > * {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .invite .alternatives {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 700px) {
+  .creator .challenge {
+    margin: 12px 0;
+    padding: 14px 16px 10px;
+  }
+  .challenge p {
+    margin: 6px 0;
+    font-size: 16px;
+  }
+  .challenge details {
+    margin: 0;
+  }
+  .creator .challenge ~ .uploader .dropzone {
+    min-height: auto;
+  }
+  .creator .challenge ~ .uploader .cartridge {
+    display: none;
   }
 }

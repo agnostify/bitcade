@@ -34,9 +34,11 @@ import {
   worlds,
   starters,
   coverURL,
+  isToppleverse,
   gameLabel,
 } from "./games";
 import { arcadeFetch } from "./load.mjs";
+import { UploadInvite } from "./UploadInvite";
 import { UploadGame } from "./UploadGame";
 import { Arena } from "./Arena";
 import { PlayOptions, Preview } from "./Scoreboards";
@@ -136,6 +138,7 @@ export default function Arcade() {
     [prompt, idea] = useState(""),
     [notice, tell] = useState(""),
     [method, choose] = useState<"upload" | "link" | "studio">("upload");
+  const [homeFile, setHomeFile] = useState<File>();
   const creation = s.uploads ? method : "studio";
   const [studioFeatures, setStudioFeatures] = useState({
     boards: true,
@@ -221,7 +224,15 @@ export default function Arcade() {
   const game = s.games.find(
       (g) => g.id === s.id && g.id === Number(page.split("/")[1]),
     ),
-    hero = s.games.find((g) => g.id === slide + 1)!;
+    newest = s.games.filter((g) => g.id > worlds.length).slice(0, 3),
+    slides = [
+      ...newest,
+      ...s.games
+        .filter((g) => g.id <= worlds.length)
+        .sort((a, b) => a.id - b.id),
+    ],
+    currentSlide = slide < slides.length ? slide : 0,
+    hero = slides[currentSlide];
   const ranked = [...s.games].sort(
     (a, b) => b.players - a.players || b.likes - a.likes || a.id - b.id,
   );
@@ -265,9 +276,18 @@ export default function Arcade() {
       const request = ++requested.current;
       loadingGame(true);
       setCopy("Copy game link");
-      const path = location.hash.slice(1) || "Discover";
+      const route = location.hash.slice(1) || "Discover";
+      const method =
+        route === "Create/link"
+          ? "link"
+          : route === "Create/studio"
+            ? "studio"
+            : "upload";
+      const path = method === "upload" ? route : "Create";
       go(path);
-      if (path === "Jam" || path === "Create") choose("upload");
+      if (path === "Discover") show(0);
+      if (route !== "Create") setHomeFile(undefined);
+      if (path === "Jam" || path === "Create") choose(method);
       search("");
       play(false);
       to(0);
@@ -282,7 +302,7 @@ export default function Arcade() {
         .then((v) => {
           if (
             request === requested.current &&
-            (location.hash.slice(1) || "Discover") === path
+            (location.hash.slice(1) || "Discover") === route
           ) {
             set(v);
             play(
@@ -563,67 +583,100 @@ export default function Arcade() {
         {page === "Discover" ? (
           <>
             {!q && (
-              <section
-                className="hero"
-                style={{ backgroundImage: "url(/" + hero.world + ".png)" }}
-              >
-                <div className="shade" />
-                <div className="feature">
-                  <div className="badge">
-                    <Star fill="currentColor" /> Featured game
+              <div className={s.uploads ? "showcase" : undefined}>
+                <section
+                  className={
+                    "hero" + (hero.id > worlds.length ? " community" : "")
+                  }
+                  style={{ backgroundImage: "url(" + coverURL(hero) + ")" }}
+                  aria-label="Featured games"
+                >
+                  <div className="shade" />
+                  <div className="feature">
+                    <div className="badge" aria-live="polite">
+                      <Star fill="currentColor" />{" "}
+                      <span>
+                        {hero.id > worlds.length
+                          ? "New from @" + hero.author
+                          : "Featured game"}
+                      </span>
+                    </div>
+                    <h1 title={hero.title}>{hero.title}</h1>
+                    <p>
+                      {hero.uploaded && isToppleverse(hero)
+                        ? "Break the bridge under your feet. Race across the rooftops and smash as many toys as you can in 60 seconds."
+                        : hero.description}
+                    </p>
+                    <div className="actions">
+                      <button
+                        className="primary"
+                        onClick={() => {
+                          open(hero, !hero.link);
+                        }}
+                      >
+                        {hero.link ? (
+                          <>
+                            <ArrowUpRight />
+                            View game
+                          </>
+                        ) : (
+                          <>
+                            <Play fill="currentColor" />
+                            Play now
+                          </>
+                        )}
+                      </button>
+                      <button className="secondary" onClick={() => open(hero)}>
+                        <MessageSquare />
+                        Discussion
+                      </button>
+                    </div>
                   </div>
-                  <h1>{hero.title}</h1>
-                  <p>{hero.description}</p>
-                  <div className="actions">
+                  <div className="slides">
                     <button
-                      className="primary"
-                      onClick={() => {
-                        open(hero, true);
-                      }}
+                      aria-label="Previous game"
+                      onClick={() =>
+                        show((currentSlide + slides.length - 1) % slides.length)
+                      }
                     >
-                      <Play fill="currentColor" />
-                      Play now
+                      <ChevronLeft />
                     </button>
-                    <button className="secondary" onClick={() => open(hero)}>
-                      <MessageSquare />
-                      Discussion
+                    {slides.map((item, i) => (
+                      <button
+                        key={item.id}
+                        onClick={() => show(i)}
+                        className={currentSlide === i ? "dot chosen" : "dot"}
+                        aria-current={currentSlide === i ? "true" : undefined}
+                        aria-label={item.title}
+                      />
+                    ))}
+                    <button
+                      aria-label="Next game"
+                      onClick={() => show((currentSlide + 1) % slides.length)}
+                    >
+                      <ChevronRight />
                     </button>
                   </div>
-                </div>
-                <div className="slides">
-                  <button
-                    aria-label="Previous game"
-                    onClick={() => show((slide + 5) % 6)}
-                  >
-                    <ChevronLeft />
-                  </button>
-                  {worlds.map((t, i) => (
-                    <button
-                      key={t}
-                      onClick={() => show(i)}
-                      className={slide === i ? "dot chosen" : "dot"}
-                      aria-label={t}
-                    />
-                  ))}
-                  <button
-                    aria-label="Next game"
-                    onClick={() => show((slide + 1) % 6)}
-                  >
-                    <ChevronRight />
-                  </button>
-                </div>
-              </section>
+                </section>
+                {s.uploads && (
+                  <UploadInvite
+                    guest={!s.user}
+                    onFile={(file) => {
+                      setHomeFile(file);
+                      location.hash = "Create";
+                    }}
+                  />
+                )}
+              </div>
             )}
             {!q && (
               <section className="jam">
                 <div>
                   <strong>One Button Jam</strong>
-                  <span>
-                    Make a game with one control. Challenge a friend to beat it.
-                  </span>
+                  <span>Make a game you can play with one key or tap.</span>
                 </div>
-                <a className="primary" href="#Jam">
-                  <Upload />
+                <a className="secondary" href="#Jam">
+                  <Trophy />
                   Enter the jam
                 </a>
               </section>
@@ -733,12 +786,13 @@ export default function Arcade() {
             </div>
             {page === "Jam" && (
               <div className="challenge">
-                <strong>One control. One more try.</strong>
-                <p>
-                  Build a game that only needs a tap or a single key. Try Jump
-                  in Studio or upload your own game. Publish, copy your link and
-                  ask someone to beat your score.
-                </p>
+                <strong>Make a game you can play with one key or tap.</strong>
+                {s.uploads && (
+                  <p>
+                    The three newest games appear on Discover.{" "}
+                    {!s.user && "Preview before you sign up."}
+                  </p>
+                )}
                 <a href="/orbit-skip.html" download>
                   <Download />
                   Get the editable HTML starter
@@ -811,6 +865,7 @@ export default function Arcade() {
                 )}
                 {s.uploads && (
                   <UploadGame
+                    initialFile={homeFile}
                     source={creation}
                     user={s.user}
                     busy={busy}

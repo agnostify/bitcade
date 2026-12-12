@@ -136,7 +136,7 @@ try {
       });
   }
   const b = await account("player");
-  await b.getByText("Newest").click();
+  await b.getByRole("button", { name: "Newest", exact: true }).click();
   await b.locator(".card").first().click();
   await b.getByText("Play now").click();
   if (beta) await b.locator("canvas").click();
