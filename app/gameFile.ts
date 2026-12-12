@@ -80,11 +80,38 @@ async function unpack(file: File) {
   }
 }
 
+// A srcset URL can itself contain commas, including the comma in a data URL.
+// Read through the URL first, then keep the optional width or density descriptor.
+function responsiveImages(doc: Document, resolve: (ref: string) => string) {
+  for (const el of doc.querySelectorAll("img[srcset],source[srcset]")) {
+    const raw = el.getAttribute("srcset")!;
+    const choices: string[] = [];
+    let i = 0;
+    while (i < raw.length) {
+      while (i < raw.length && /[\s,]/.test(raw[i])) i++;
+      const start = i;
+      while (i < raw.length && !/\s/.test(raw[i])) i++;
+      if (start === i) break;
+      const url = raw.slice(start, i);
+      if (url.endsWith(",")) {
+        choices.push(resolve(url.replace(/,+$/, "")));
+        continue;
+      }
+      const descriptor = i;
+      while (i < raw.length && raw[i] !== ",") i++;
+      choices.push(resolve(url) + raw.slice(descriptor, i));
+    }
+    el.setAttribute("srcset", choices.join(", "));
+  }
+}
+
 // Read a detached document. Only the existing sandbox may execute the result.
 // A small static web export becomes the same single HTML file as a direct upload.
 function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
   const used = new Set([index]);
   const root = "https://bundle.invalid/";
+  // An exported folder is the web root even when the ZIP wraps it in a directory.
+  const folder = index.slice(0, index.lastIndexOf("/") + 1);
   // Store each media file once. Static URLs refer to the same entry as
   // JS-loaded sprites, even if the path is assembled while playing.
   const sprites: [string, string][] = [];
@@ -107,6 +134,8 @@ function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
     } catch {
       throw Error(dynamic);
     }
+    if (ref.trimStart().startsWith("/") && files.has(folder + name))
+      name = folder + name;
     const data = files.get(name);
     if (!data)
       throw Error(
@@ -168,6 +197,7 @@ function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
     "img[src],source[src],audio[src],video[src],input[type=image][src]",
   ))
     el.setAttribute("src", asset(el.getAttribute("src")!, index));
+  responsiveImages(doc, (ref) => asset(ref, index));
   for (const el of doc.querySelectorAll("video[poster]"))
     el.setAttribute("poster", asset(el.getAttribute("poster")!, index));
   // This player is offline. A web export that depends on network loaders
@@ -198,19 +228,23 @@ function bundle(doc: Document, files: Map<string, Uint8Array>, index: string) {
       ? doc.documentElement.outerHTML.split(new RegExp(marker + "(\\d+);", "g"))
       : null;
     const base = root + index.split("/").map(encodeURIComponent).join("/");
-    const payload = JSON.stringify([base, sprites, parts]).replace(
+    const payload = JSON.stringify([base, sprites, parts, folder]).replace(
       /</g,
       "\\u003c",
     );
     const code = `(()=>{
-      const [base, files, parts] = ${payload};
+      const [base, files, parts, folder] = ${payload};
       const media = new Map(files);
       function local(value){
         if(typeof value!=="string" || /^(data:|blob:)/i.test(value))return value;
         try {
           const url=new URL(value,base);
-          if(url.origin===new URL(base).origin)
-            return media.get(decodeURIComponent(url.pathname.slice(1))) ?? value;
+          if(url.origin===new URL(base).origin){
+            const name=decodeURIComponent(url.pathname.slice(1));
+            if(value.trimStart().startsWith("/") && media.has(folder+name))
+              return media.get(folder+name);
+            return media.get(name) ?? value;
+          }
         }catch{}
         return value;
       }
@@ -258,9 +292,17 @@ export async function readGame(file: File) {
   const doc = document.implementation.createHTMLDocument("");
   doc.documentElement.innerHTML = html;
   if (files) html = bundle(doc, files, entries[0]);
+  else
+    responsiveImages(doc, (ref) => {
+      if (!/^data:/i.test(ref))
+        throw Error(
+          "This page needs other files. ZIP them with index.html or use Link.",
+        );
+      return ref;
+    });
   if (
     doc.querySelector(
-      "script[src], link[rel~=stylesheet][href], iframe[src], base[href], [srcset]",
+      "script[src], link[rel~=stylesheet][href], iframe[src], base[href]",
     ) ||
     [
       ...doc.querySelectorAll("img[src],video[src],audio[src],source[src]"),

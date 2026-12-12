@@ -208,13 +208,45 @@ try {
     await zip({ "index.html": strToU8("<script>" + code + "</script>") });
     await expect(alert).toContainText("Link");
   }
+  const embedded =
+    "data:image/png;base64," + readFileSync("public/1.png").toString("base64");
+  await sendFile(
+    "responsive.html",
+    '<title>Responsive</title><img srcset="' +
+      embedded +
+      ", " +
+      embedded +
+      ' 2x">',
+  );
+  await expect(title).toHaveValue("Responsive");
+  await button("Preview").click();
+  await expect
+    .poll(() =>
+      p
+        .frameLocator("iframe")
+        .locator("img")
+        .evaluate((img) => img.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await button("Close preview").click();
+  await sendFile(
+    "missing.html",
+    '<img srcset="' + embedded + ' 1x, missing.png 2x">',
+  );
+  await expect(alert).toContainText("ZIP");
+  await zip({
+    "dist/index.html": strToU8(
+      '<picture><source srcset="/art/missing.png 2x"></picture>',
+    ),
+  });
+  await expect(alert).toContainText("art/missing.png");
   const archive = zipSync({
     "__MACOSX/._index.html": strToU8("skip"),
     "demo/index.html": strToU8(
-      '<title>Tap Toy</title><link rel="stylesheet" href="styles/main.css"><script defer src="./play.js"></script><button>Tap here</button><img src="dot.png">',
+      '<title>Tap Toy</title><link rel="stylesheet" href="styles/main.css"><script defer src="/assets/play.js"></script><button>Tap here</button><img src="dot.png"><picture><source srcset="/art/hero.png 1x, dot.png 2x"><img id="responsive"></picture>',
     ),
-    "demo/play.js": strToU8(
-      'const cache={fetch:()=> "dot"}; const sprite=new Image();sprite.id="sprite";sprite.src="art/"+"hero.png";document.body.append(sprite);const copy=new Image();copy.id="copy";copy.src=cache.fetch()+".png";document.body.append(copy);const music=new Audio("ding.wav");music.id="music";document.body.append(music);const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"bitcade:score",score:7},"*")}',
+    "demo/assets/play.js": strToU8(
+      'const cache={fetch:()=> "dot"}; const sprite=new Image();sprite.id="sprite";sprite.src="/art/"+"hero.png";document.body.append(sprite);const copy=new Image();copy.id="copy";copy.src=cache.fetch()+".png";document.body.append(copy);const music=new Audio("ding.wav");music.id="music";document.body.append(music);const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"bitcade:score",score:7},"*")}',
     ),
     "demo/styles/main.css": strToU8(
       "button{color:rgb(12, 34, 56);background-image:url(../dot.png)}",
@@ -256,6 +288,15 @@ try {
       getComputedStyle(el).backgroundImage.startsWith('url("data:image/png;'),
     );
   assert.equal(background, true);
+  await expect
+    .poll(() =>
+      frame.locator("#responsive").evaluate((img) => img.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await expect(frame.locator("source")).toHaveAttribute(
+    "srcset",
+    /^data:image\/png;.* 1x, data:image\/png;.* 2x$/,
+  );
   await expect
     .poll(() =>
       frame.locator("img:not([id])").evaluate((img) => img.naturalWidth),
