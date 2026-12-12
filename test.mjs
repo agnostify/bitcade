@@ -52,6 +52,8 @@ try {
   await a.getByText("Play now").click();
   await a.locator("canvas").click();
   await a.locator(".create").click();
+  if (!beta)
+    await a.getByRole("button", { name: "Studio", exact: true }).click();
   if (!beta && process.env.BITCADE_MODEL) {
     await a.getByLabel("Game idea").fill("Catch gold in the forest");
     await a.getByText("Generate with AI").click();
@@ -79,7 +81,9 @@ try {
   await a.getByRole("heading", { name: "Forest Dash" }).waitFor();
   await a.locator(".create").click();
   if (beta) {
-    await expect(a.getByText("Upload HTML")).toHaveCount(0);
+    await expect(
+      a.getByRole("button", { name: "Upload", exact: true }),
+    ).toHaveCount(0);
     await expect(a.getByText("Generate with AI")).toHaveCount(0);
     const r = await a.request.post(url + "/api", {
       headers: { origin: url },
@@ -94,9 +98,24 @@ try {
       },
     });
     expect(r.status()).toEqual(400);
+    const coverAttempt = await a.request.post(url + "/api", {
+      headers: { origin: url },
+      data: {
+        action: "publish",
+        title: "No upload",
+        description: "Click",
+        world: 1,
+        speed: 2,
+        mode: 0,
+        cover: await a.evaluate(() =>
+          document.createElement("canvas").toDataURL("image/jpeg"),
+        ),
+      },
+    });
+    expect(coverAttempt.status()).toEqual(400);
   } else {
-    await a.getByText("Upload HTML").click();
-    await a.locator("[type=file]").setInputFiles({
+    await a.getByRole("button", { name: "Upload", exact: true }).click();
+    await a.getByLabel("Game file", { exact: true }).setInputFiles({
       name: "Demo.html",
       mimeType: "text/html",
       buffer: Buffer.from(

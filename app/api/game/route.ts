@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   try {
     const game = await shareRead("file:" + id, () =>
       first(
-        `SELECT html FROM games WHERE id=? ${uploads ? "" : "AND html=''"} AND NOT EXISTS(SELECT 1 FROM hidden WHERE game=? AND post=0)`,
+        `SELECT html FROM games WHERE id=? ${uploads ? "" : "AND html=''"} AND NOT EXISTS(SELECT 1 FROM listings WHERE game=games.id AND link<>'') AND NOT EXISTS(SELECT 1 FROM hidden WHERE game=? AND post=0)`,
         id,
         id,
       ),

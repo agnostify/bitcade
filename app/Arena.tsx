@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { codePattern, type Match, type Options } from "./competition";
-import { type Game } from "./games";
+import { coverURL, type Game } from "./games";
 import { Player } from "./Player";
 import { requestArena, Scores, Settings, Solo } from "./Scoreboards";
 
@@ -175,7 +175,7 @@ export function Arena({
             </>
           ) : (
             <button className="launch" disabled={busy} onClick={launch}>
-              <img className="cover" src={"/" + game.world + ".png"} alt="" />
+              <img className="cover" src={coverURL(game)} alt="" />
               <span className="primary">
                 <Play /> Play now
               </span>
@@ -387,9 +387,9 @@ function Duel({
                   className="outcome"
                   style={{
                     backgroundImage:
-                      "linear-gradient(#100e20bc,#100e20ed),url(/" +
-                      game.world +
-                      ".png)",
+                      "linear-gradient(#100e20bc,#100e20ed),url(" +
+                      coverURL(game) +
+                      ")",
                   }}
                 >
                   <h3 aria-live="polite">

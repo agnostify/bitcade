@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="352" viewBox="0 0 800 352" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#141420"/><stop offset=".52" stop-color="#211d40"/><stop offset=".79" stop-color="#564184"/><stop offset=".8" stop-color="#37305d"/><stop offset="1" stop-color="#151724"/>
+    </linearGradient>
+    <radialGradient id="shade" rx=".6"><stop stop-color="#151521"/><stop offset=".6" stop-color="#151521" stop-opacity=".87"/><stop offset="1" stop-color="#151521" stop-opacity="0"/></radialGradient>
+    <pattern id="stars" width="155" height="105" patternUnits="userSpaceOnUse">
+      <path fill="#bfb8ec" d="M12 13h2v2h-2zm54 63h3v3h-3zm62-33h2v2h-2zM83 6h2v2h-2z"/>
+      <path fill="#77719f" d="M21 57h2v2h-2zM68 44h2v2h-2zm33 46h2v2h-2zM143 13h2v2h-2z"/>
+    </pattern>
+    <pattern id="windows" width="15" height="24" patternUnits="userSpaceOnUse"><path fill="#9a86de" d="M3 4h4v6H3zM10 12h4v5h-4z"/></pattern>
+    <g id="city">
+      <path fill="#403568" d="M0 188h36v28h34v-49h19v-10h6v-24h3v24h5v10h10v61h22v-30h14v-10h10v10h9v20h34v-12h22v35h44v43H0z"/>
+      <path fill="#272544" d="M0 163h25v-14h12v14h10v63h29v20h32v-40h12v-21h4v21h13v35h11v-12h18v28h22v-11h23v18h24v20H0z"/>
+      <path fill="url(#windows)" opacity=".55" d="M0 169h40v56H0zm109 44h22v32h-22zm-34-38h28v21H75z"/>
+      <path fill="#191c31" d="M0 233h19v-15h10v-18h4v18h14v30h34v-15h15v25h29v-10h14v20h48v16H0z"/>
+      <path fill="#74d9ba" d="M5 249h7v4H5zm18 0h7v4h-7zm33 11h4v8h-4zm29-23h5v3h-5zM29 198h5v4h-5zm65-66h5v4h-5z"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h800v352H0z"/>
+  <path fill="url(#stars)" d="M0 0h800v270H0z"/>
+  <path fill="#aaa0d9" d="M193 48h3v5h5v3h-5v5h-3v-5h-5v-3h5zm472 84h3v4h4v3h-4v4h-3v-4h-4v-3h4z"/>
+  <use href="#city"/><use href="#city" transform="translate(800 8) scale(-1 .97)"/>
+  <path stroke="#7567af" opacity=".52" fill="none" d="M0 284h800M0 290h800M0 301h800M0 318h800M0 342h800M400 246L-330 352M400 246L-110 352M400 246L60 352M400 246L184 352M400 246L298 352M400 246L400 352M400 246L502 352M400 246L616 352M400 246L740 352M400 246L910 352M400 246L1130 352"/>
+  <ellipse fill="url(#shade)" cx="400" cy="228" rx="307" ry="265"/>
+</svg>

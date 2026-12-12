@@ -28,6 +28,8 @@ export type Game = {
   liked: number;
   comments: number;
   uploaded: number;
+  link?: string;
+  customCover?: number;
   jam?: number;
   boards?: number;
   duels?: number;
@@ -54,3 +56,8 @@ export type State = {
   verified?: boolean;
   error?: string;
 };
+
+export const coverURL = (game: Game) =>
+  game.customCover ? "/api/cover?id=" + game.id : "/" + game.world + ".png";
+export const gameLabel = (game: Game) =>
+  game.link ? "External" : game.uploaded ? "Web game" : modes[game.mode];

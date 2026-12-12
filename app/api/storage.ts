@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS mailboxes(name TEXT PRIMARY KEY,email TEXT UNIQUE NOT
 CREATE TABLE IF NOT EXISTS challenges(email TEXT,kind TEXT,name TEXT NOT NULL,proof TEXT NOT NULL,created BIGINT NOT NULL,attempts INTEGER NOT NULL,PRIMARY KEY(email,kind));
 CREATE TABLE IF NOT EXISTS mail_by_user(day INTEGER,name TEXT,kind TEXT,sent INTEGER NOT NULL,PRIMARY KEY(day,name,kind));
 CREATE TABLE IF NOT EXISTS mail_usage(day INTEGER PRIMARY KEY,sent INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS listings(game INTEGER PRIMARY KEY,link TEXT NOT NULL,cover TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS game_options(game INTEGER PRIMARY KEY,boards INTEGER NOT NULL,duels INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS scores(game INTEGER NOT NULL,name TEXT NOT NULL,best INTEGER NOT NULL,week INTEGER NOT NULL,weekly INTEGER NOT NULL,PRIMARY KEY(game,name));
 CREATE INDEX IF NOT EXISTS scores_best ON scores(game,best DESC,name);
@@ -68,7 +69,7 @@ async function init() {
     }));
     // New cold instances can skip all DDL once this version has been initialized.
     const [status] =
-      await pg`SELECT to_regclass('public.bitcade_v4') AS version`;
+      await pg`SELECT to_regclass('public.bitcade_v5') AS version`;
     if (status.version) return;
     await pg.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(371521)`;
@@ -80,6 +81,7 @@ async function init() {
           await tx.unsafe(enableStarter.replace("?", "$1"), [row.id]);
       }
       await tx`CREATE TABLE IF NOT EXISTS bitcade_v4(version INTEGER PRIMARY KEY)`;
+      await tx`CREATE TABLE IF NOT EXISTS bitcade_v5(version INTEGER PRIMARY KEY)`;
     });
   } else {
     const folder = process.env.BITCADE_DATA || "data";
@@ -236,6 +238,8 @@ export async function publishGame(
   game: [string, string, string, number, number, number, string],
   kind: string,
   options: Options,
+  link: string,
+  cover: string,
 ) {
   const insert =
     "INSERT INTO games(title,description,author,world,mode,speed,html) VALUES(?,?,?,?,?,?,?) RETURNING id";
@@ -248,6 +252,8 @@ export async function publishGame(
       );
       const id = Number(row.id);
       await tx`INSERT INTO game_options VALUES(${id},${Number(options.boards)},${Number(options.duels)})`;
+      if (link || cover)
+        await tx`INSERT INTO listings VALUES(${id},${link},${cover})`;
       await tx`INSERT INTO releases VALUES(${id},${Date.now()},${kind})`;
       return id;
     });
@@ -261,6 +267,8 @@ export async function publishGame(
       Number(options.boards),
       Number(options.duels),
     );
+    if (link || cover)
+      db.prepare("INSERT INTO listings VALUES(?,?,?)").run(id, link, cover);
     db.prepare("INSERT INTO releases VALUES(?,?,?)").run(id, Date.now(), kind);
     db.exec("COMMIT");
     return id;

@@ -81,7 +81,7 @@ export async function arena(
   if (op !== "board" && !user) return reject("Sign in to compete.", 401);
   const game = await shareRead("features:" + id, () =>
     first(
-      `SELECT g.author,${capabilities} FROM games g WHERE g.id=? AND ${visible}`,
+      `SELECT g.author,${capabilities} FROM games g WHERE g.id=? AND ${visible} AND NOT EXISTS(SELECT 1 FROM listings WHERE game=g.id AND link<>'')`,
       id,
     ),
   );
