@@ -16,3 +16,4 @@ test-launch.mjs
 test-multiplayer.mjs
 test-cartridge.mjs
 test-upload.mjs
+test-discovery.mjs

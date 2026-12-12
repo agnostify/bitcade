@@ -15,7 +15,7 @@ import { readCover, readGame } from "./gameFile";
 import { worlds } from "./games";
 import { PlayOptions, Preview } from "./Scoreboards";
 
-function Cartridge() {
+export function Cartridge() {
   return (
     <svg
       viewBox="0 0 144 84"
@@ -49,6 +49,7 @@ function Cartridge() {
 }
 
 type Props = {
+  initialFile?: File;
   source: "upload" | "link" | "studio";
   user: string;
   busy: boolean;
@@ -58,6 +59,7 @@ type Props = {
 };
 
 export function UploadGame({
+  initialFile,
   source,
   user,
   busy,
@@ -97,6 +99,15 @@ export function UploadGame({
   useEffect(() => {
     if (game && loaded.current) loaded.current.focus({ preventScroll: true });
   }, [game]);
+  // Only consume the homepage selection on entry. Changing tabs, signing
+  // in or replacing the file must never load the old selection again.
+  const opened = useRef<File | undefined>(undefined);
+  useEffect(() => {
+    if (initialFile && opened.current !== initialFile) {
+      opened.current = initialFile;
+      void receive(initialFile);
+    }
+  }, [initialFile]);
   async function receive(file: File) {
     const key = ++fileVersion.current;
     show(false);

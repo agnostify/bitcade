@@ -6,7 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { mailEnabled, requestCode, confirmCode, validEmail } from "./mail";
 import { worlds } from "../games";
 import { arena, capabilities, visible } from "./arena";
-import { playableHTML } from "./orbit";
+import { playableHTML } from "./playable";
 import {
   first,
   query,
@@ -473,7 +473,8 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
       user,
     );
   const games = (await (user ? catalog() : shareRead("catalog", catalog))).rows;
-  if (!games.some((g) => g.id === id)) id = 0;
+  const selected = games.find((g) => g.id === id);
+  if (!selected) id = 0;
   const xp = games.reduce(
     (n, g) => n + (g.author === user ? 100 + Number(g.likes) * 10 : 0),
     0,
@@ -508,7 +509,14 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
       uploads,
       ai: !!model,
       posts,
-      html: typeof html === "string" ? playableHTML(html) : html,
+      html:
+        typeof html === "string" && selected
+          ? playableHTML(html, {
+              id,
+              author: String(selected.author),
+              title: String(selected.title),
+            })
+          : html,
       mailEnabled,
       verified,
       mailMessage,

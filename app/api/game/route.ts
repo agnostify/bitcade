@@ -1,4 +1,4 @@
-import { playableHTML } from "../orbit";
+import { playableHTML } from "../playable";
 import { NextRequest, NextResponse } from "next/server";
 import { first, shareRead, uploads } from "../storage";
 
@@ -15,14 +15,20 @@ export async function GET(req: NextRequest) {
   try {
     const game = await shareRead("file:" + id, () =>
       first(
-        `SELECT html FROM games WHERE id=? ${uploads ? "" : "AND html=''"} AND NOT EXISTS(SELECT 1 FROM listings WHERE game=games.id AND link<>'') AND NOT EXISTS(SELECT 1 FROM hidden WHERE game=? AND post=0)`,
+        `SELECT html,author,title FROM games WHERE id=? ${uploads ? "" : "AND html=''"} AND NOT EXISTS(SELECT 1 FROM listings WHERE game=games.id AND link<>'') AND NOT EXISTS(SELECT 1 FROM hidden WHERE game=? AND post=0)`,
         id,
         id,
       ),
     );
     if (!game) return missing();
     return NextResponse.json(
-      { html: playableHTML(String(game.html)) },
+      {
+        html: playableHTML(String(game.html), {
+          id,
+          author: String(game.author),
+          title: String(game.title),
+        }),
+      },
       {
         headers: {
           "Cache-Control": "private, no-store",
