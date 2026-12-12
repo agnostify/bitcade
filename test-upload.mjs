@@ -243,16 +243,16 @@ try {
   const archive = zipSync({
     "__MACOSX/._index.html": strToU8("skip"),
     "demo/index.html": strToU8(
-      '<title>Tap Toy</title><link rel="stylesheet" href="styles/main.css"><script defer src="/assets/play.js"></script><button>Tap here</button><img src="dot.png"><picture><source srcset="/art/hero.png 1x, dot.png 2x"><img id="responsive"></picture>',
+      '<title>Tap Toy</title><link rel="stylesheet" href="styles/main.css"><script defer src="/assets/play.js"></script><button>Tap here</button><img src="dot.png"><picture><source srcset="/art/hero\u00a0wide.png 1x, dot.png 2x"><img id="responsive"></picture>',
     ),
     "demo/assets/play.js": strToU8(
-      'const cache={fetch:()=> "dot"}; const sprite=new Image();sprite.id="sprite";sprite.src="/art/"+"hero.png";document.body.append(sprite);const copy=new Image();copy.id="copy";copy.src=cache.fetch()+".png";document.body.append(copy);const music=new Audio("ding.wav");music.id="music";document.body.append(music);const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"bitcade:score",score:7},"*")}',
+      'const cache={fetch:()=> "dot"}; const sprite=new Image();sprite.id="sprite";sprite.src="/art/"+"hero%C2%A0wide.png";document.body.append(sprite);const copy=new Image();copy.id="copy";copy.src=cache.fetch()+".png";document.body.append(copy);const music=new Audio("ding.wav");music.id="music";document.body.append(music);const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"bitcade:score",score:7},"*")}',
     ),
     "demo/styles/main.css": strToU8(
       "button{color:rgb(12, 34, 56);background-image:url(../dot.png)}",
     ),
     "demo/favicon.png": readFileSync("public/0.png"),
-    "demo/art/hero.png": readFileSync("public/1.png"),
+    "demo/art/hero\u00a0wide.png": readFileSync("public/1.png"),
     "demo/ding.wav": strToU8("RIFF"),
     "demo/manifest.json": strToU8("{}"),
     "demo/service-worker.js": strToU8("// Optional offline support"),

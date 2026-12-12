@@ -83,14 +83,16 @@ async function unpack(file: File) {
 // A srcset URL can itself contain commas, including the comma in a data URL.
 // Read through the URL first, then keep the optional width or density descriptor.
 function responsiveImages(doc: Document, resolve: (ref: string) => string) {
+  // HTML uses ASCII whitespace here. A nonbreaking space belongs to the filename.
+  const space = /[ \t\n\f\r]/;
   for (const el of doc.querySelectorAll("img[srcset],source[srcset]")) {
     const raw = el.getAttribute("srcset")!;
     const choices: string[] = [];
     let i = 0;
     while (i < raw.length) {
-      while (i < raw.length && /[\s,]/.test(raw[i])) i++;
+      while (i < raw.length && (raw[i] === "," || space.test(raw[i]))) i++;
       const start = i;
-      while (i < raw.length && !/\s/.test(raw[i])) i++;
+      while (i < raw.length && !space.test(raw[i])) i++;
       if (start === i) break;
       const url = raw.slice(start, i);
       if (url.endsWith(",")) {
