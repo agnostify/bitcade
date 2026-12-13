@@ -4,6 +4,7 @@ import { scrypt, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { NextRequest, NextResponse } from "next/server";
 import { mailEnabled, requestCode, confirmCode, validEmail } from "./mail";
+import { isCategory } from "../collection";
 import { worlds } from "../games";
 import { arena, capabilities, visible } from "./arena";
 import { playableHTML } from "./playable";
@@ -15,6 +16,7 @@ import {
   shareRead,
   startSession,
   publishGame,
+  linkStub,
 } from "./storage";
 const random = () => randomBytes(32).toString("hex");
 const digest = (v: string) => createHash("sha256").update(v).digest("hex");
@@ -298,6 +300,9 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         (["html", "zip"].includes(read("kind")) && !html)
       )
         return fail("Choose a web game or enter a valid https:// link.");
+      const category = b.category === undefined ? "" : b.category;
+      if (category !== "" && !isCategory(category))
+        return fail("Choose a category from the list.");
       let cover = "";
       if (
         (!uploads && (html || link || b.cover)) ||
@@ -342,9 +347,7 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
           Number(mode),
           Number(speed),
           // Older arcade clients use empty HTML to identify Studio games.
-          link
-            ? "<p>Open the game page in the latest Bitcade to follow this link.</p>"
-            : html,
+          link ? linkStub : html,
         ],
         (b.jam === true ? "jam-" : "") +
           (link
@@ -362,6 +365,7 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         },
         link,
         cover,
+        category,
       );
     } else {
       id = Number(b.id);
@@ -463,12 +467,12 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
   }
   const catalog = () =>
     query(
-      `SELECT id,title,description,author,world,mode,speed,${capabilities},CASE WHEN EXISTS(SELECT 1 FROM releases WHERE game=g.id AND kind LIKE 'jam-%') THEN 1 ELSE 0 END jam,CASE WHEN html!='' AND COALESCE(l.link,'')='' THEN 1 ELSE 0 END uploaded,
+      `SELECT id,title,description,author,world,mode,speed,c.category,c.slug AS pick,${capabilities},CASE WHEN EXISTS(SELECT 1 FROM releases WHERE game=g.id AND kind LIKE 'jam-%') THEN 1 ELSE 0 END jam,CASE WHEN html!='' AND COALESCE(l.link,'')='' THEN 1 ELSE 0 END uploaded,
  COALESCE(l.link,'') AS link, CASE WHEN l.cover<>'' THEN 1 ELSE 0 END AS "customCover",
  CAST((SELECT count(*) FROM plays WHERE game=g.id AND played>?) AS INTEGER) players,
  CAST((SELECT count(*) FROM likes WHERE game=g.id) AS INTEGER) likes,
  CASE WHEN EXISTS(SELECT 1 FROM likes WHERE game=g.id AND name=?) THEN 1 ELSE 0 END liked,
- CAST((SELECT count(*) FROM posts p WHERE game=g.id AND ${visiblePost}) AS INTEGER) comments FROM games g LEFT JOIN listings l ON l.game=g.id WHERE ${visible} ORDER BY id DESC`,
+ CAST((SELECT count(*) FROM posts p WHERE game=g.id AND ${visiblePost}) AS INTEGER) comments FROM games g LEFT JOIN game_categories c ON c.game=g.id LEFT JOIN listings l ON l.game=g.id WHERE ${visible} ORDER BY id DESC`,
       Date.now() - 604800000,
       user,
     );

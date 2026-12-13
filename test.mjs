@@ -23,6 +23,7 @@ const server = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
+      BITCADE_TEST_STARTERS: "1",
       BITCADE_DATA: data,
       BITCADE_ORIGIN: url,
     },
