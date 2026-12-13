@@ -151,7 +151,10 @@ export default function Arcade() {
   const source = useRef("direct");
   async function copyGame(g: Game) {
     const link =
-      location.origin + "/?src=share#game/" + g.id + (g.link ? "" : "/play");
+      location.origin +
+      "/?src=share#" +
+      (g.link ? "game/" : "Discover/") +
+      g.id;
     try {
       await navigator.clipboard.writeText(link);
       setCopy("Link copied");
@@ -282,8 +285,11 @@ export default function Arcade() {
       loadingGame(true);
       setCopy("Copy game link");
       const route = location.hash.slice(1) || "Discover";
+      // New shares and saved /play links both land on a ready card.
+      // Attribution can be removed by a messenger and must never start a game.
       const shared =
-        route.match(/^game\/(\d+)\/play$/) && source.current === "share";
+        route.match(/^Discover\/(\d+)$/) ?? route.match(/^game\/(\d+)\/play$/);
+      const sharedId = shared ? Number(shared[1]) : 0;
       const method =
         route === "Create/studio"
           ? "studio"
@@ -296,7 +302,7 @@ export default function Arcade() {
           ? "Create"
           : route;
       go(path);
-      focusGame(shared ? Number(route.split("/")[1]) : 0);
+      focusGame(sharedId);
       if (path === "Jam" || path === "Create") choose(method);
       search("");
       play(false);
@@ -306,26 +312,19 @@ export default function Arcade() {
       tell("");
       test(false);
       window.scrollTo(0, 0);
-      const current = Number(path.split("/")[1]) || 0;
-      const launch = path.endsWith("/play");
-      call(current, launch ? { action: "play", id: current } : undefined)
+      const current = sharedId || Number(path.split("/")[1]) || 0;
+      call(current)
         .then((v) => {
           if (
             request === requested.current &&
             (location.hash.slice(1) || "Discover") === route
           ) {
-            if (
-              shared &&
-              !v.games.some((g: Game) => g.id === Number(route.split("/")[1]))
-            ) {
-              go("Unavailable");
+            if (shared) {
+              const target = v.games.find((g: Game) => g.id === sharedId);
+              if (!target) go("Unavailable");
+              else if (target.link) go("game/" + sharedId);
             }
             set(v);
-            play(
-              launch &&
-                !!v.id &&
-                !v.games.find((g: Game) => g.id === v.id)?.link,
-            );
           }
         })
         .catch((e) => {
@@ -349,8 +348,28 @@ export default function Arcade() {
     if (notice.startsWith("Published") && !loading)
       document.getElementById("publishedGame")?.focus({ preventScroll: true });
   }, [notice, loading, page]);
-  function open(g: Game, launch = false) {
-    location.hash = "game/" + g.id + (launch ? "/play" : "");
+  function open(g: Game) {
+    location.hash = "game/" + g.id;
+  }
+  // Opening a new tab is independent of an in-flight Like. Never replace
+  // the feed or its pending edits with the catalog returned by this request.
+  async function visit(g: Game) {
+    if (!s.user || !g.link) return;
+    const request = requested.current;
+    try {
+      const v = await call(g.id, { action: "visit", id: g.id });
+      if (request !== requested.current || page === "Discover") return;
+      const updated = v.games.find((item: Game) => item.id === g.id);
+      if (updated)
+        set((prev) => ({
+          ...prev,
+          games: prev.games.map((item) =>
+            item.id === g.id ? { ...item, players: updated.players } : item,
+          ),
+        }));
+    } catch {
+      if (request === requested.current) warn("Could not count this visit.");
+    }
   }
   function member() {
     if (s.user) return true;
@@ -626,9 +645,7 @@ export default function Arcade() {
                   throw Error("Game unavailable. Try the next game.");
                 return result.html || "";
               }}
-              visit={(g) => {
-                if (s.user) void run("visit", { id: g.id });
-              }}
+              visit={visit}
               copy={copyGame}
               like={(g) => {
                 if (member()) void run("like", { id: g.id });
@@ -1069,9 +1086,7 @@ export default function Arcade() {
                   target="_blank"
                   rel="noopener noreferrer nofollow ugc"
                   className="primary"
-                  onClick={() => {
-                    if (s.user) void run("visit", { id: game.id });
-                  }}
+                  onClick={() => visit(game)}
                 >
                   Open game page <ArrowUpRight />
                 </a>

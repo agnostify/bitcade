@@ -97,7 +97,8 @@ try {
     previous ? "with previous Sprint" : "with stand-in",
   );
   b = await chromium.launch({ channel: "chromium", args: ["--enable-gpu"] });
-  const p = await b.newPage();
+  const memberContext = await b.newContext();
+  const p = await memberContext.newPage();
   const errors = [];
   await p.addInitScript(() =>
     window.addEventListener("message", (e) => {
@@ -260,7 +261,7 @@ try {
   await button("Copy game link").click();
   await expect(p.locator(".copyNote")).toHaveText("Link copied");
   const shared = await p.evaluate(() => window.copiedLink);
-  assert.equal(shared, root + "/?src=share#game/8/play");
+
   const recipient = await b.newPage({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -274,10 +275,16 @@ try {
     )
       starts++;
   });
-  await recipient.goto(shared);
-  await expect(recipient.locator(".feed h1")).toHaveText("Toppleverse");
-  await expect(recipient.locator("iframe,canvas")).toHaveCount(0);
-  assert.equal(starts, 0);
+  const stripped = new URL(shared);
+  stripped.search = "";
+  for (const link of [shared, stripped.href, root + "/#game/8/play"]) {
+    await recipient.goto("about:blank");
+    await recipient.goto(link);
+    await expect(recipient.locator(".feed h1")).toHaveText("Toppleverse");
+    await expect(recipient.locator("iframe,canvas")).toHaveCount(0);
+    assert.equal(starts, 0);
+  }
+  assert.equal(shared, root + "/?src=share#Discover/8");
   const touch = await recipient.context().newCDPSession(recipient);
   const swipeUp = async () => {
     for (const y of [630, 560, 490, 420, 350, 280, 210, 140]) {
@@ -436,6 +443,56 @@ try {
   await p.getByLabel("Search games").fill("Earlier");
   await expect(p.locator(".feed")).toHaveCount(0);
   await expect(p.locator(".card")).toHaveCount(1);
+  // Hold a Like response across a swipe. Neither recording a visit nor
+  // completing an already scheduled scroll should depend on that response.
+  const delayLike = async (page) => {
+    const request = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    await page.route("**/api?*", async (route) => {
+      if (route.request().postDataJSON()?.action !== "like")
+        return route.continue();
+      const response = await route.fetch();
+      request.resolve();
+      await release.promise;
+      await route.fulfill({ response });
+    });
+    await page.getByRole("button", { name: "Like", exact: true }).click();
+    await request.promise;
+    return release.resolve;
+  };
+
+  // Simulate a browser without scrollend. Pause time inside the 120 ms
+  // fallback window so the Like deterministically refreshes the catalog.
+  const oldBrowser = await memberContext.newPage();
+  await oldBrowser.addInitScript(() => {
+    for (
+      let proto = HTMLElement.prototype;
+      proto;
+      proto = Object.getPrototypeOf(proto)
+    )
+      Reflect.deleteProperty(proto, "onscrollend");
+  });
+  await oldBrowser.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await oldBrowser.goto(root);
+  await expect(oldBrowser.locator(".feed h1")).toHaveText("Skybound");
+  const reels = oldBrowser.locator(".reels");
+  assert(await reels.evaluate((el) => !("onscrollend" in el)));
+  const finishLike = await delayLike(oldBrowser);
+  await oldBrowser.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
+  await reels.evaluate((el) => {
+    el.scrollTop = el.clientHeight;
+    el.dispatchEvent(new Event("scroll"));
+  });
+  await oldBrowser.clock.runFor(32);
+  finishLike();
+  await expect(
+    oldBrowser.getByRole("button", { name: "Unlike" }),
+  ).toBeEnabled();
+  await oldBrowser.clock.runFor(200);
+  await expect(oldBrowser.locator(".feed h1")).toHaveText("A".repeat(40));
+  await expect(oldBrowser.locator(".startRun")).toBeInViewport();
+  await oldBrowser.close();
+
   // Test a link in a fresh account and intercept its destination locally.
   const phone = await b.newPage({
     viewport: { width: 390, height: 844 },
@@ -463,8 +520,18 @@ try {
   await expect(phone.getByLabel("Game or store page")).toHaveValue(storm);
   await phone.getByText("Publish game", { exact: true }).click();
   await expect(phone.locator("#publishedGame")).toHaveText("Storm Passage");
+  const listingId = Number(new URL(phone.url()).hash.split("/")[1]);
   await phone.locator(".brand").click();
   await expect(phone.locator(".feed h1")).toHaveText("Skybound");
+  const finishPhoneLike = await delayLike(phone);
+  let visitPosts = 0;
+  phone.on("request", (request) => {
+    if (
+      request.url().includes("/api?") &&
+      request.postDataJSON()?.action === "visit"
+    )
+      visitPosts++;
+  });
   await phone.getByRole("button", { name: "Next game", exact: true }).tap();
   await expect(phone.locator(".feed h1")).toHaveText("Storm Passage");
   await expect(phone.locator(".offsiteHost")).toContainText(
@@ -479,6 +546,15 @@ try {
   await expect(external.getByText("Local game stand-in")).toBeVisible();
   await external.close();
   assert.equal(visits, 1);
+  await expect
+    .poll(async () => (await catalog()).find((g) => g.id === listingId).players)
+    .toBe(1);
+  assert.equal(visitPosts, 1);
+  finishPhoneLike();
+  await expect(
+    phone.getByRole("button", { name: "Like", exact: true }),
+  ).toBeEnabled();
+  await expect(phone.locator(".feed h1")).toHaveText("Storm Passage");
   await phone.close();
   assert.deepEqual(errors, []);
   console.log(

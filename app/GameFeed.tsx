@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   ArrowUpRight,
   ChevronUp,
@@ -249,17 +255,21 @@ export function GameFeed(props: Props) {
     }
     positioned.current = { id: activeId, index: current };
   }, [current, activeId]);
+  // Read the latest catalog without cancelling a pending swipe when
+  // a Like updates the list between the last scroll and its idle timer.
+  const settleAt = useEffectEvent((el: HTMLDivElement) => {
+    if (!el.clientHeight) return;
+    const i = Math.round(el.scrollTop / el.clientHeight);
+    const next = games[Math.max(0, Math.min(games.length - 1, i))];
+    if (next) select(next.id);
+  });
+  const hasGames = games.length > 0;
   // A drag can cross the midpoint and reverse. Keep the original player
   // mounted until the browser has settled on a different game.
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const settle = () => {
-      if (!el.clientHeight) return;
-      const i = Math.round(el.scrollTop / el.clientHeight);
-      const next = games[Math.max(0, Math.min(games.length - 1, i))];
-      if (next) select(next.id);
-    };
+    const settle = () => settleAt(el);
     if ("onscrollend" in el) {
       el.addEventListener("scrollend", settle);
       return () => el.removeEventListener("scrollend", settle);
@@ -292,7 +302,7 @@ export function GameFeed(props: Props) {
       target.removeEventListener("touchend", release);
       target.removeEventListener("touchcancel", release);
     };
-  }, [games]);
+  }, [hasGames]);
   const count = games.length;
   const next = games[(current + 1) % count];
   function move(by: number) {
