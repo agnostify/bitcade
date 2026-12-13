@@ -1009,3 +1009,12 @@ body:has(.feedPage) {
     padding: 0 5px;
   }
 }
+
+.credit > p {
+  max-width: 66ch;
+}
+@media (max-width: 360px) and (min-height: 551px) {
+  .stage:has(.picked) .openOffsite {
+    margin-bottom: calc(18vh + 40px);
+  }
+}

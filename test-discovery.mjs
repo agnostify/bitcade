@@ -511,6 +511,7 @@ try {
   await phone.locator("nav .create").click();
   await phone.getByLabel("Game or store page").fill(storm);
   await phone.getByLabel("Description and controls").fill("Steer the boat.");
+  await phone.getByLabel("Category (optional)").selectOption("immersive");
   await phone.getByText("Sign up to publish").click();
   await phone.locator("dialog").getByLabel("Handle").fill("sailor");
   await phone.locator("dialog").getByLabel("Password").fill(randomUUID());
@@ -519,9 +520,16 @@ try {
     "Storm Passage",
   );
   await expect(phone.getByLabel("Game or store page")).toHaveValue(storm);
+  await expect(phone.getByLabel("Category (optional)")).toHaveValue(
+    "immersive",
+  );
   await phone.getByText("Publish game", { exact: true }).click();
   await expect(phone.locator("#publishedGame")).toHaveText("Storm Passage");
   const listingId = Number(new URL(phone.url()).hash.split("/")[1]);
+  assert.equal(
+    (await catalog()).find((g) => g.id === listingId).category,
+    "immersive",
+  );
   await phone.locator(".brand").click();
   await expect(phone.locator(".feed h1")).toHaveText("Skybound");
   const finishPhoneLike = await delayLike(phone);

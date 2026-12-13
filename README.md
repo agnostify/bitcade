@@ -66,7 +66,7 @@ npx playwright install chromium
 npm test
 ```
 
-Run `node test-collection.mjs` after building to check the category filters, creator credits, and database upgrade on local SQLite and Postgres. The upgrade adds game_categories and a one-time marker. It skips existing listing URLs and creates no creator accounts or release records. Older test fixtures use BITCADE_TEST_STARTERS=1 to keep the starter IDs unchanged. This setting has no effect on Vercel.
+Run `node test-collection.mjs` after building to check the category filters, creator credits, and database upgrade on local SQLite and Postgres. The upgrade adds game_categories and a one-time marker. It reuses matching listings and adds no creator accounts or release records. Older test fixtures use BITCADE_TEST_STARTERS=1 to keep the starter IDs unchanged. This setting has no effect on Vercel.
 
 Run `node test-discovery.mjs` after building to check the feed, game sharing and creator flow against a temporary local database.
 

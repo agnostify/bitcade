@@ -11,13 +11,14 @@ export function isCategory(value: unknown): value is Category {
   return typeof value === "string" && Object.hasOwn(categories, value);
 }
 
-// Only operator-created rows have a pick slug. A pasted URL or a matching
-// game title alone must never claim another person's credit or artwork.
-const bySlug = new Map(picks.map((item) => [item.slug, item]));
+// Only the curated migration can bind a credit. Ignore a bookmark and a
+// trailing slash on these specific game pages, but keep distinct query strings.
+const destination = (url: string) => url.split("#", 1)[0].replace(/\/+$/, "");
+const byLink = new Map(picks.map((p) => [destination(p.link), p]));
+export const pickForLink = (link: string) => byLink.get(destination(link));
 export function credit(g: Game) {
-  const item =
-    g.pick && g.author === "bitcade" ? bySlug.get(g.pick) : undefined;
-  return item && g.link === item.link ? item : undefined;
+  const item = g.pick && g.link ? pickForLink(g.link) : undefined;
+  return item?.slug === g.pick ? item : undefined;
 }
 export const byline = (game: Game) => {
   const pick = credit(game);
@@ -32,7 +33,7 @@ export function categoryOf(g: Game): Category | "" {
   if (isCategory(g.category)) return g.category;
   if (isToppleverse(g)) return "immersive";
   if (
-    (!g.uploaded && !g.link) ||
+    (g.author === "bitcade" && g.id <= 6 && !g.uploaded && !g.link) ||
     (g.author === "bitcade_jam" && g.title === "Orbit Skip")
   )
     return "arcade";

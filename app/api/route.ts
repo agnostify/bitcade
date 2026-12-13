@@ -4,7 +4,7 @@ import { scrypt, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { NextRequest, NextResponse } from "next/server";
 import { mailEnabled, requestCode, confirmCode, validEmail } from "./mail";
-import { isCategory } from "../collection";
+import { isCategory, pickForLink } from "../collection";
 import { worlds } from "../games";
 import { arena, capabilities, visible } from "./arena";
 import { playableHTML } from "./playable";
@@ -321,6 +321,15 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         html.includes("\0")
       )
         return fail("Check the game details and file size.");
+      const featured = link && pickForLink(link);
+      if (
+        featured &&
+        (await first(
+          "SELECT 1 FROM game_categories WHERE slug=?",
+          featured.slug,
+        ))
+      )
+        return fail("This game is already listed.");
       if (b.cover !== undefined && b.cover !== "") {
         const image = read("cover");
         if (image.length > maxCoverLength || !image.startsWith(imagePrefix))
@@ -476,7 +485,24 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
       Date.now() - 604800000,
       user,
     );
-  const games = (await (user ? catalog() : shareRead("catalog", catalog))).rows;
+  const games = (
+    await (user ? catalog() : shareRead("catalog", catalog))
+  ).rows.map((g): typeof g => {
+    // Reuse an existing entry's ID, owner, plays, posts and moderation. A
+    // credited card always displays the reviewed destination and description.
+    if (g.pick && typeof g.link === "string") {
+      const item = pickForLink(g.link);
+      if (item && item.slug === g.pick)
+        return {
+          ...g,
+          link: item.link,
+          title: item.title,
+          description: item.description + " By " + item.maker + ".",
+          customCover: 0,
+        };
+    }
+    return g;
+  });
   const selected = games.find((g) => g.id === id);
   if (!selected) id = 0;
   const xp = games.reduce(

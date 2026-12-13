@@ -64,6 +64,7 @@ function GameCredit({ game }: { game: Game }) {
   return (
     <div className="credit">
       <p>{item.description}</p>
+      {game.author !== "bitcade" && <small>Listed by @{game.author}</small>}
       <div>
         <a
           href={"https://github.com/" + item.repo.split("/")[0]}
@@ -229,6 +230,7 @@ export default function Arcade() {
           JSON.stringify(
             {
               format: "bitcade/1",
+              category: studioCategory,
               title,
               description,
               mode,
@@ -253,8 +255,17 @@ export default function Arcade() {
     if (!f) return;
     try {
       if (f.size > 16000) throw Error();
-      const { format, title, description, mode, world, speed, boards, duels } =
-        JSON.parse(await f.text());
+      const {
+        format,
+        title,
+        description,
+        mode,
+        world,
+        speed,
+        boards,
+        duels,
+        category,
+      } = JSON.parse(await f.text());
       if (
         format !== "bitcade/1" ||
         typeof title !== "string" ||
@@ -271,6 +282,7 @@ export default function Arcade() {
       )
         throw Error();
       edit({ title, description, mode, world, speed, html: "" });
+      setStudioCategory(isCategory(category) ? category : "");
       setStudioFeatures({ boards: boards !== false, duels: duels !== false });
       importGame(true);
       choose("studio");
