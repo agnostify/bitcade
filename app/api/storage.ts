@@ -3,6 +3,8 @@ import { mkdirSync } from "node:fs";
 import postgres from "postgres";
 import { isOriginalOrbit } from "./orbit";
 import type { Options } from "../competition";
+import picks from "../picks.json";
+import { pickForLink, type Category } from "../collection";
 import { worlds, starters } from "../games";
 
 export const hosted =
@@ -32,6 +34,7 @@ CREATE TABLE IF NOT EXISTS mailboxes(name TEXT PRIMARY KEY,email TEXT UNIQUE NOT
 CREATE TABLE IF NOT EXISTS challenges(email TEXT,kind TEXT,name TEXT NOT NULL,proof TEXT NOT NULL,created BIGINT NOT NULL,attempts INTEGER NOT NULL,PRIMARY KEY(email,kind));
 CREATE TABLE IF NOT EXISTS mail_by_user(day INTEGER,name TEXT,kind TEXT,sent INTEGER NOT NULL,PRIMARY KEY(day,name,kind));
 CREATE TABLE IF NOT EXISTS mail_usage(day INTEGER PRIMARY KEY,sent INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS game_categories(game INTEGER PRIMARY KEY,category TEXT NOT NULL,slug TEXT UNIQUE);
 CREATE TABLE IF NOT EXISTS listings(game INTEGER PRIMARY KEY,link TEXT NOT NULL,cover TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS game_options(game INTEGER PRIMARY KEY,boards INTEGER NOT NULL,duels INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS scores(game INTEGER NOT NULL,name TEXT NOT NULL,best INTEGER NOT NULL,week INTEGER NOT NULL,weekly INTEGER NOT NULL,PRIMARY KEY(game,name));
@@ -56,6 +59,35 @@ const oldStarter =
 const enableStarter =
   "INSERT INTO game_options VALUES(?,1,1) ON CONFLICT DO NOTHING";
 
+// The original regression fixtures depend on particular auto-generated IDs.
+// This switch only applies to disposable databases outside Vercel.
+const seed = process.env.VERCEL || process.env.BITCADE_TEST_STARTERS !== "1";
+export const linkStub =
+  "<p>Open the game page in the latest Slopcade to follow this link.</p>";
+// Prefer a visible match. A hidden listing still occupies its URL, so
+// moderation is respected even if there are no visible matches.
+const priorLinks = `SELECT l.game,l.link FROM listings l JOIN games g ON g.id=l.game
+ WHERE l.link<>'' ORDER BY CASE WHEN EXISTS(SELECT 1 FROM hidden h WHERE h.game=g.id AND h.post=0) THEN 1 ELSE 0 END,g.id`;
+function matches(rows: Iterable<{ game: unknown; link: unknown }>) {
+  const existing = new Map<string, number>();
+  for (const row of rows) {
+    const p = pickForLink(String(row.link));
+    if (p && !existing.has(p.slug)) existing.set(p.slug, Number(row.game));
+  }
+  return existing;
+}
+const insertPick = `INSERT INTO games(title,description,author,world,mode,speed,html)
+ SELECT ?,?,'bitcade',1,0,2,? WHERE NOT EXISTS (SELECT 1 FROM game_categories WHERE slug=?) RETURNING id`;
+const pickParams = (p: (typeof picks)[number]) => [
+  p.title,
+  p.description + " By " + p.maker + ".",
+  linkStub,
+  p.slug,
+];
+const tagPick =
+  "INSERT INTO game_categories(game,category,slug) VALUES(?,?,?) ON CONFLICT DO NOTHING";
+const addCategory = "INSERT INTO game_categories(game,category) VALUES(?,?)";
+
 async function init() {
   if (hosted) {
     if (!process.env.DATABASE_URL) throw Error("Database unavailable");
@@ -69,10 +101,15 @@ async function init() {
     }));
     // New cold instances can skip all DDL once this version has been initialized.
     const [status] =
-      await pg`SELECT to_regclass('public.bitcade_v5') AS version`;
+      await pg`SELECT to_regclass('public.bitcade_v6') AS version`;
     if (status.version) return;
     await pg.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(371521)`;
+      if (
+        (await tx`SELECT to_regclass('public.bitcade_v6') AS version`)[0]
+          .version
+      )
+        return;
       await tx.unsafe(schema).simple();
       for (const [i, title] of worlds.entries())
         await tx`INSERT INTO games VALUES(${i + 1},${title},${starters[i]},'bitcade',${i},${[0, 1, 2, 1, 2, 0][i]},2,'') ON CONFLICT DO NOTHING`;
@@ -82,6 +119,29 @@ async function init() {
       }
       await tx`CREATE TABLE IF NOT EXISTS bitcade_v4(version INTEGER PRIMARY KEY)`;
       await tx`CREATE TABLE IF NOT EXISTS bitcade_v5(version INTEGER PRIMARY KEY)`;
+      if (seed) {
+        // A restored table may contain explicit IDs beyond its next generated
+        // value. Serialize with old publishers and never move the sequence back.
+        await tx`LOCK TABLE games IN SHARE ROW EXCLUSIVE MODE`;
+        await tx`SELECT setval(pg_get_serial_sequence('games','id'),
+          GREATEST(MAX(id)::bigint+1,nextval(pg_get_serial_sequence('games','id'))),false) FROM games`;
+        const known = matches(
+          await tx.unsafe<{ game: number; link: string }[]>(priorLinks),
+        );
+        let index = 0;
+        const add = insertPick.replace(/\?/g, () => "$" + ++index);
+        for (const pick of [...picks].reverse()) {
+          let id = known.get(pick.slug);
+          if (id === undefined) {
+            const [row] = await tx.unsafe(add, pickParams(pick));
+            if (!row) continue;
+            id = Number(row.id);
+            await tx`INSERT INTO listings VALUES(${id},${pick.link},'')`;
+          }
+          await tx`INSERT INTO game_categories VALUES(${id},${pick.category},${pick.slug}) ON CONFLICT DO NOTHING`;
+        }
+        await tx`CREATE TABLE IF NOT EXISTS bitcade_v6(version INTEGER PRIMARY KEY)`;
+      }
     });
   } else {
     const folder = process.env.BITCADE_DATA || "data";
@@ -97,6 +157,41 @@ async function init() {
         .prepare("INSERT OR IGNORE INTO games VALUES(?,?,?,'bitcade',?,?,2,'')")
         .run(i + 1, title, starters[i], i, [0, 1, 2, 1, 2, 0][i]),
     );
+    if (seed) {
+      local.exec("BEGIN IMMEDIATE");
+      try {
+        if (
+          !local
+            .prepare(
+              "SELECT 1 FROM sqlite_master WHERE type='table' AND name='bitcade_v6'",
+            )
+            .get()
+        ) {
+          const known = matches(
+            local.prepare(priorLinks).all() as { game: number; link: string }[],
+          );
+          const add = local.prepare(insertPick);
+          const tag = local.prepare(tagPick);
+          for (const pick of [...picks].reverse()) {
+            let id = known.get(pick.slug);
+            if (id === undefined) {
+              const row = add.get(...pickParams(pick));
+              if (!row) continue;
+              id = Number(row.id);
+              local
+                .prepare("INSERT INTO listings VALUES(?,?,'')")
+                .run(id, pick.link);
+            }
+            tag.run(id, pick.category, pick.slug);
+          }
+          local.exec("CREATE TABLE bitcade_v6(version INTEGER PRIMARY KEY)");
+        }
+        local.exec("COMMIT");
+      } catch (error) {
+        local.exec("ROLLBACK");
+        throw error;
+      }
+    }
   }
 }
 function ensureReady() {
@@ -240,6 +335,7 @@ export async function publishGame(
   options: Options,
   link: string,
   cover: string,
+  category: Category | "",
 ) {
   const insert =
     "INSERT INTO games(title,description,author,world,mode,speed,html) VALUES(?,?,?,?,?,?,?) RETURNING id";
@@ -254,6 +350,8 @@ export async function publishGame(
       await tx`INSERT INTO game_options VALUES(${id},${Number(options.boards)},${Number(options.duels)})`;
       if (link || cover)
         await tx`INSERT INTO listings VALUES(${id},${link},${cover})`;
+      if (category)
+        await tx`INSERT INTO game_categories(game,category) VALUES(${id},${category})`;
       await tx`INSERT INTO releases VALUES(${id},${Date.now()},${kind})`;
       return id;
     });
@@ -269,6 +367,7 @@ export async function publishGame(
     );
     if (link || cover)
       db.prepare("INSERT INTO listings VALUES(?,?,?)").run(id, link, cover);
+    if (category) db.prepare(addCategory).run(id, category);
     db.prepare("INSERT INTO releases VALUES(?,?,?)").run(id, Date.now(), kind);
     db.exec("COMMIT");
     return id;

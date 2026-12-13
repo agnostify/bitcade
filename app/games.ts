@@ -1,3 +1,5 @@
+import { credit, isToppleverse, type Category } from "./collection";
+export { isToppleverse };
 export const worlds = [
   "Skybound",
   "Starfall",
@@ -29,6 +31,8 @@ export type Game = {
   comments: number;
   uploaded: number;
   link?: string;
+  pick?: string;
+  category?: Category;
   customCover?: number;
   jam?: number;
   boards?: number;
@@ -57,30 +61,14 @@ export type State = {
   error?: string;
 };
 
-// Only change public credits. Stored handles still determine ownership and XP.
-export function gameCredit(game: Game) {
-  if (game.author === "bitcade") return "Slopcade";
-  if (
-    game.id === 7 &&
-    game.author === "bitcade_jam" &&
-    game.title === "Orbit Skip" &&
-    game.jam &&
-    game.uploaded
-  )
-    return "Slopcade Jam";
-  return "@" + game.author;
-}
-
-export const isToppleverse = (game: Pick<Game, "id" | "author" | "title">) =>
-  game.id === 8 &&
-  game.author === "toppleverse" &&
-  game.title === "Toppleverse";
-
-export const coverURL = (game: Game) =>
-  game.customCover
+export function coverURL(game: Game) {
+  const pick = credit(game);
+  if (pick) return "/picks/" + pick.cover;
+  return game.customCover
     ? "/api/cover?id=" + game.id
     : game.uploaded && isToppleverse(game)
       ? "/toppleverse.webp"
       : "/" + game.world + ".png";
+}
 export const gameLabel = (game: Game) =>
   game.link ? "External" : game.uploaded ? "Web game" : modes[game.mode];

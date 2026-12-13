@@ -24,6 +24,7 @@ const server = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
+      BITCADE_TEST_STARTERS: "1",
       BITCADE_DATA: data,
       BITCADE_ORIGIN: url,
     },
@@ -83,7 +84,19 @@ try {
   expect(file.suggestedFilename()).toBe("Forest-Dash.slopcade.json");
   const buffer = readFileSync(await file.path());
   expect(JSON.parse(buffer).format).toBe("bitcade/1");
-  await a.getByLabel("Game title").fill("Another game");
+  // Files created with the alternate format identifier still open.
+  await a.getByLabel("Import Slopcade game").setInputFiles({
+    name: file.suggestedFilename(),
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        ...JSON.parse(buffer),
+        format: "slopcade/1",
+        title: "Another game",
+      }),
+    ),
+  });
+  await expect(a.getByLabel("Game title")).toHaveValue("Another game");
   await a.getByLabel("Import Slopcade game").setInputFiles({
     name: file.suggestedFilename(),
     mimeType: "application/json",

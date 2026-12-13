@@ -6,6 +6,12 @@ Change one rule in Orbit Skip, upload the HTML file on the jam page and copy you
 
 Slopcade is a free, open-source arcade built with Next.js, React and TypeScript. Players can try six original starter games, find creators by handle, like games and post comments, named threads and replies. Creators earn 100 XP per visible game and 10 XP per current like on it. A hidden game temporarily contributes no XP. Every 200 XP unlocks another level.
 
+## Discover games
+
+Find a game in Retro arcade, Immersive or 3D worlds. Tap the maker’s name on a featured game to find the original site, source and code license. Choose a category when sharing your own game, or leave it blank to list it in All.
+
+The [featured projects](app/picks.json) open on their creators’ sites. Their code licenses apply to the linked projects. See [cover credits](public/picks/credits.txt) for the six project screenshots and their license notices.
+
 ## Run locally
 
 Use Node.js 22.13 or newer and npm. From the repository root, run
@@ -59,6 +65,8 @@ npm run build
 npx playwright install chromium
 npm test
 ```
+
+Run `node test-collection.mjs` after building to check the category filters, creator credits, and database upgrade on local SQLite and Postgres. The upgrade adds game_categories and a one-time marker. It reuses matching listings and adds no creator accounts or release records. Older test fixtures use BITCADE_TEST_STARTERS=1 to keep the starter IDs unchanged. This setting has no effect on Vercel.
 
 Run `node test-discovery.mjs` after building to check the feed, game sharing and creator flow against a temporary local database.
 

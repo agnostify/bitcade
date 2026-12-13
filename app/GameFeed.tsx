@@ -20,7 +20,8 @@ import {
   LoaderCircle,
   Info,
 } from "lucide-react";
-import { Game, coverURL, gameCredit, worlds } from "./games";
+import { Game, coverURL, worlds } from "./games";
+import { byline, credit } from "./collection";
 import { Solo } from "./Scoreboards";
 
 type Props = {
@@ -53,6 +54,7 @@ function GameStage({
   const button = useRef<HTMLButtonElement>(null);
   const external = game.link ? new URL(game.link) : null;
   const playing = file !== undefined;
+  const pick = credit(game);
   const host = external?.host;
 
   // The card unmounts when it leaves the feed. A late file belongs only
@@ -165,11 +167,18 @@ function GameStage({
             player.
           </small>
         )}
-        <div className="gameCaption">
+        <div className={pick ? "gameCaption picked" : "gameCaption"}>
           <div>
             <h1 title={game.title}>{game.title}</h1>
-            <span className="maker">{gameCredit(game)}</span>
+            {pick ? (
+              <button className="maker" onClick={() => details(game)}>
+                {byline(game)} <Info aria-hidden />
+              </button>
+            ) : (
+              <span className="maker">{byline(game)}</span>
+            )}
           </div>
+          {pick && <p className="pickSummary">{pick.description}</p>}
           {!playing && (
             <p className={external ? "offsiteHost" : undefined}>
               {external ? (
@@ -345,7 +354,11 @@ export function GameFeed(props: Props) {
           <div className="reel" key={game.id} inert={i !== current}>
             {Math.abs(i - current) <= 1 && (
               <div
-                data-art={game.uploaded || game.customCover ? "cover" : "world"}
+                data-art={
+                  game.uploaded || game.customCover || game.pick
+                    ? "cover"
+                    : "world"
+                }
                 className={"scene world" + game.world}
                 style={{ backgroundImage: "url(" + coverURL(game) + ")" }}
               >
