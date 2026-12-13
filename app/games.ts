@@ -60,7 +60,13 @@ export type State = {
 // Only change public credits. Stored handles still determine ownership and XP.
 export function gameCredit(game: Game) {
   if (game.author === "bitcade") return "Slopcade";
-  if (game.author === "bitcade_jam" && game.title === "Orbit Skip")
+  if (
+    game.id === 7 &&
+    game.author === "bitcade_jam" &&
+    game.title === "Orbit Skip" &&
+    game.jam &&
+    game.uploaded
+  )
     return "Slopcade Jam";
   return "@" + game.author;
 }

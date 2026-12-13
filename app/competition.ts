@@ -1,12 +1,13 @@
 export const roundMs = 60_000;
 export const codePattern = /^[A-Z2-9]{8}$/;
-const scoreType = "slopcade:score";
-const legacyScoreType = "bitcade:score";
+// Keep published games compatible with older players.
+const scoreType = "bitcade:score";
+const alternateScoreType = "slopcade:score";
 export const scoreExample = `parent.postMessage({ type: "${scoreType}", score: score }, "*")`;
 export const hasScoring = (html: string) =>
-  html.includes(scoreType) || html.includes(legacyScoreType);
+  html.includes(scoreType) || html.includes(alternateScoreType);
 export const isScoreType = (type: unknown) =>
-  type === scoreType || type === legacyScoreType;
+  type === scoreType || type === alternateScoreType;
 export const validScore = (points: unknown): points is number =>
   typeof points === "number" &&
   Number.isSafeInteger(points) &&

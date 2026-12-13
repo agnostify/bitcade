@@ -184,8 +184,11 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         return fail(
           "Use 3–20 letters, numbers or underscores and an 8–128 character password.",
         );
-      // Keep existing handles usable. The new brand is reserved only at signup.
-      if (name === "bitcade" || (action === "signup" && name === "slopcade"))
+      // New reservations must not lock out existing accounts.
+      if (
+        name === "bitcade" ||
+        (action === "signup" && (name === "slopcade" || name === "bitcade_jam"))
+      )
         return fail("That handle is reserved. Choose another one.");
       const row = await first("SELECT * FROM users WHERE name=?", name);
       const salt = String(row?.salt || random()),

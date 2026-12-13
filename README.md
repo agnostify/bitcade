@@ -46,7 +46,7 @@ Creators can switch duels and leaderboards on separately before or after publish
 Add this line when points change. Replace the last `score` with your variable.
 
 ```js
-parent.postMessage({ type: "slopcade:score", score: score }, "*")
+parent.postMessage({ type: "bitcade:score", score: score }, "*")
 ```
 
 Send whole numbers from 0 to 999,999,999. Higher wins. Check Preview for your score before publishing. See [Orbit Skip](public/orbit-skip.html). Duels share scores and a timer. Each browser runs its own game.

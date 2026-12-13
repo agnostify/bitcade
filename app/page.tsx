@@ -167,7 +167,8 @@ export default function Arcade() {
         [
           JSON.stringify(
             {
-              format: "slopcade/1",
+              // Keep new exports readable by earlier Studio versions.
+              format: "bitcade/1",
               title,
               description,
               mode,
@@ -248,6 +249,8 @@ export default function Arcade() {
   ).filter((g) =>
     (
       g.title +
+      " " +
+      g.author +
       " " +
       gameCredit(g) +
       " " +

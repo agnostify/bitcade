@@ -82,7 +82,7 @@ try {
   const file = await exported;
   expect(file.suggestedFilename()).toBe("Forest-Dash.slopcade.json");
   const buffer = readFileSync(await file.path());
-  expect(JSON.parse(buffer).format).toBe("slopcade/1");
+  expect(JSON.parse(buffer).format).toBe("bitcade/1");
   await a.getByLabel("Game title").fill("Another game");
   await a.getByLabel("Import Slopcade game").setInputFiles({
     name: file.suggestedFilename(),

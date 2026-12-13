@@ -89,7 +89,7 @@ try {
     });
   const state = await (await fetch(url)).json();
   assert.equal(state.mailEnabled, true);
-  for (const name of ["SlopCade", "bitcade"]) {
+  for (const name of ["SlopCade", "bitcade", "Bitcade_Jam"]) {
     const result = await send({
       action: "signup",
       name,
@@ -318,16 +318,14 @@ try {
   assert.equal((await fetch(url + "/game?id=1")).status, 404);
   await exec("DELETE FROM hidden WHERE game=1");
   assert.equal((await fetch(url + "/game?id=1")).status, 200);
-  // Someone who picked the new brand handle before the rename can still log in.
-  await exec(
-    "INSERT INTO users SELECT 'slopcade',salt,hash FROM users WHERE name='tester'",
-  );
-  const legacy = await send({
-    action: "login",
-    name: "slopcade",
-    password: newPassword,
-  });
-  assert.equal((await legacy.json()).user, "slopcade");
+  // Reservations apply only to new signups.
+  for (const name of ["slopcade", "bitcade_jam"]) {
+    await exec(
+      `INSERT INTO users SELECT '${name}',salt,hash FROM users WHERE name='tester'`,
+    );
+    const legacy = await send({ action: "login", name, password: newPassword });
+    assert.equal((await legacy.json()).user, name);
+  }
   local?.close();
   console.log(
     "Passed send budget, publish rollback, old thread parent and guest visibility",
