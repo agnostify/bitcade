@@ -44,7 +44,7 @@ try {
           <script>
           const frame = document.querySelector("iframe")
           addEventListener("message", e => {
-            if (e.source === frame.contentWindow && e.data.type === "bitcade:score")
+            if (e.source === frame.contentWindow && e.data.type === "slopcade:score")
               document.querySelector("output").textContent = e.data.score
           })
           </script>`,

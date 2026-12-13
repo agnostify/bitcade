@@ -20,7 +20,7 @@ import {
   LoaderCircle,
   Info,
 } from "lucide-react";
-import { Game, coverURL, worlds } from "./games";
+import { Game, coverURL, gameCredit, worlds } from "./games";
 import { Solo } from "./Scoreboards";
 
 type Props = {
@@ -168,7 +168,7 @@ function GameStage({
         <div className="gameCaption">
           <div>
             <h1 title={game.title}>{game.title}</h1>
-            <span className="maker">@{game.author}</span>
+            <span className="maker">{gameCredit(game)}</span>
           </div>
           {!playing && (
             <p className={external ? "offsiteHost" : undefined}>

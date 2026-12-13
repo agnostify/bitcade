@@ -1,10 +1,10 @@
-# Bitcade
+# Slopcade
 
 [Play the public beta](https://bitcade-six.vercel.app/?src=github) · [Enter the One Button Jam](https://agnostify.com/bitcade?src=github) · [Get the editable starter](public/orbit-skip.html)
 
 Change one rule in Orbit Skip, upload the HTML file on the jam page and copy your game link. The jam also accepts ZIP games, game links and Studio projects. You can play without an account. Sign up to publish, comment or count toward the weekly leaderboard.
 
-Bitcade is a free, open-source arcade built with Next.js, React and TypeScript. Players can try six original starter games, find creators by handle, like games and post comments, named threads and replies. Creators earn 100 XP per visible game and 10 XP per current like on it. A hidden game temporarily contributes no XP. Every 200 XP unlocks another level.
+Slopcade is a free, open-source arcade built with Next.js, React and TypeScript. Players can try six original starter games, find creators by handle, like games and post comments, named threads and replies. Creators earn 100 XP per visible game and 10 XP per current like on it. A hidden game temporarily contributes no XP. Every 200 XP unlocks another level.
 
 ## Run locally
 
@@ -25,9 +25,9 @@ Choose Add game, then Studio. Studio lets you pick one of six worlds, jump, dodg
 
 Choose Add game and paste an HTTPS game or store link. Check the destination and edit the suggested title. Add a description and choose Publish game when ready.
 
-For a file, choose Upload and drop in a self-contained HTML file or a ZIP. The ZIP needs one index.html, either at the top level or inside a folder. Include the scripts, styles, images, fonts and sounds it references directly. Canvas games can load bundled sprites and sounds with relative image or audio paths. Bitcade packs these files into one HTML page in your browser. The archive, extracted contents and finished page must each fit in 1 MB (1,000,000 bytes). A ZIP can have up to 128 entries.
+For a file, choose Upload and drop in a self-contained HTML file or a ZIP. The ZIP needs one index.html, either at the top level or inside a folder. Include the scripts, styles, images, fonts and sounds it references directly. Canvas games can load bundled sprites and sounds with relative image or audio paths. Slopcade packs these files into one HTML page in your browser. The archive, extracted contents and finished page must each fit in 1 MB (1,000,000 bytes). A ZIP can have up to 128 entries.
 
-Choose Preview to play before publishing. Games run in an isolated frame with restricted network and storage access. Use Link for larger exports, WebAssembly, ZIPs that use fetch, XMLHttpRequest or dynamic imports, or games on a store. Players see the destination first and choose whether to open it in another tab. Bitcade scores and duels work only inside the arcade.
+Choose Preview to play before publishing. Games run in an isolated frame with restricted network and storage access. Use Link for larger exports, WebAssembly, ZIPs that use fetch, XMLHttpRequest or dynamic imports, or games on a store. Players see the destination first and choose whether to open it in another tab. Slopcade scores and duels work only inside the arcade.
 
 You can add a JPG, PNG or WebP cover up to 10 MB or shuffle the supplied artwork. The preview shows the center crop. The cover appears in the arcade. It leaves the uploaded game unchanged. Only share work that you have the right to publish.
 
@@ -46,7 +46,7 @@ Creators can switch duels and leaderboards on separately before or after publish
 Add this line when points change. Replace the last `score` with your variable.
 
 ```js
-parent.postMessage({ type: "bitcade:score", score: score }, "*")
+parent.postMessage({ type: "slopcade:score", score: score }, "*")
 ```
 
 Send whole numbers from 0 to 999,999,999. Higher wins. Check Preview for your score before publishing. See [Orbit Skip](public/orbit-skip.html). Duels share scores and a timer. Each browser runs its own game.
@@ -96,7 +96,7 @@ Use a fresh data directory for shared tests. After building, run the following f
 BITCADE_BETA=1 BITCADE_DATA=data/beta npm start
 ```
 
-This restricted rehearsal accepts Studio games and exported Bitcade files. It disables local AI generation and HTML uploads and excludes existing HTML games from browsing, gameplay and rankings. Setting an HTTPS BITCADE_ORIGIN also enables beta mode. Use BITCADE_BETA=1 explicitly for local rehearsals. Keep the normal local arcade on a separate database.
+This restricted rehearsal accepts Studio games and exported Slopcade files. It disables local AI generation and HTML uploads and excludes existing HTML games from browsing, gameplay and rankings. Setting an HTTPS BITCADE_ORIGIN also enables beta mode. Use BITCADE_BETA=1 explicitly for local rehearsals. Keep the normal local arcade on a separate database.
 
 Per minute, login limits are five signup attempts and twenty login attempts per source. Each signed-in account gets three publication attempts and twenty attempts each for posts, reports and likes. These limits suit small tests. They do not replace traffic controls at the hosting layer.
 

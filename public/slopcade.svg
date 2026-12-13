@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="512" height="512" shape-rendering="crispEdges">
+  <title>Slopcade</title>
+  <!-- Arcade stick, button and base -->
+  <path fill="#f6f6fa" d="M11 14h5v5h2v5h-5v-4h-2zM4 24h24v2h2v4H2v-4h2z"/>
+  <path fill="#9694af" d="M2 28h28v2H2zM16 19h2v5h-2z"/>
+  <path fill="#ff688b" d="M21 21h6v3h-6z"/>
+  <!-- Melting ball top -->
+  <path fill="#bdff60" d="M9 1h9v1h4v2h2v3h2v9h-1v3h-3v-5h-2v2h-2v2h-5v-1h-3v3H9v3H6v-2H5v-7H3V8h1V5h2V3h3z"/>
+  <path fill="#83cd43" d="M5 15h2v6h2v2H6v-2H5zM10 15h3v1h5v2h-5v-1h-3zM22 17h3v2h-3z"/>
+  <path fill="#efffd7" d="M7 5h3V4h4v2h-4v1H7z"/>
+  <!-- Eyes that can't agree where to look -->
+  <path fill="#fff" d="M7 8h6v6H7zM16 5h6v6h-6z"/>
+  <path fill="#101017" d="M7 10h3v3H7zM19 5h3v3h-3zM13 12h4v-1h2v3h-2v1h-4z"/>
+  <path fill="#ff688b" d="M15 14h3v2h-3z"/>
+</svg>

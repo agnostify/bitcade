@@ -57,6 +57,14 @@ export type State = {
   error?: string;
 };
 
+// Only change public credits. Stored handles still determine ownership and XP.
+export function gameCredit(game: Game) {
+  if (game.author === "bitcade") return "Slopcade";
+  if (game.author === "bitcade_jam" && game.title === "Orbit Skip")
+    return "Slopcade Jam";
+  return "@" + game.author;
+}
+
 export const isToppleverse = (game: Pick<Game, "id" | "author" | "title">) =>
   game.id === 8 &&
   game.author === "toppleverse" &&

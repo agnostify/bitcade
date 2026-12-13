@@ -62,7 +62,7 @@ async function respond(req: NextRequest) {
     return await handle(req, body);
   } catch (e) {
     console.error(
-      "Bitcade request failed",
+      "Slopcade request failed",
       e instanceof Error ? e.name : "unknown",
       typeof e === "object" && e && "code" in e
         ? String(e.code).slice(0, 12)
@@ -178,13 +178,15 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         password = typeof b.password === "string" ? b.password : "";
       if (
         !/^[a-z0-9_]{3,20}$/.test(name) ||
-        name === "bitcade" ||
         password.length < 8 ||
         password.length > 128
       )
         return fail(
-          "Use 3–20 letters, numbers or underscores and an 8–128 character password. Bitcade is reserved.",
+          "Use 3–20 letters, numbers or underscores and an 8–128 character password.",
         );
+      // Keep existing handles usable. The new brand is reserved only at signup.
+      if (name === "bitcade" || (action === "signup" && name === "slopcade"))
+        return fail("That handle is reserved. Choose another one.");
       const row = await first("SELECT * FROM users WHERE name=?", name);
       const salt = String(row?.salt || random()),
         hash = (await promisify(scrypt)(password, salt, 64)) as Buffer;
@@ -343,7 +345,7 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
           Number(speed),
           // Older arcade clients use empty HTML to identify Studio games.
           link
-            ? "<p>Open the game page in the latest Bitcade to follow this link.</p>"
+            ? "<p>Open the game page in the latest Slopcade to follow this link.</p>"
             : html,
         ],
         (b.jam === true ? "jam-" : "") +
@@ -414,7 +416,7 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         );
       } else if (action === "play" || action === "visit") {
         if (!current.link && action === "visit")
-          return fail("Open this game in Bitcade.");
+          return fail("Open this game in Slopcade.");
         if (user && !!current.link === (action === "visit"))
           await query(
             "INSERT INTO plays VALUES(?,?,?) ON CONFLICT(game,name) DO UPDATE SET played=excluded.played",

@@ -1,7 +1,12 @@
 export const roundMs = 60_000;
 export const codePattern = /^[A-Z2-9]{8}$/;
-export const scoreExample =
-  'parent.postMessage({ type: "bitcade:score", score: score }, "*")';
+const scoreType = "slopcade:score";
+const legacyScoreType = "bitcade:score";
+export const scoreExample = `parent.postMessage({ type: "${scoreType}", score: score }, "*")`;
+export const hasScoring = (html: string) =>
+  html.includes(scoreType) || html.includes(legacyScoreType);
+export const isScoreType = (type: unknown) =>
+  type === scoreType || type === legacyScoreType;
 export const validScore = (points: unknown): points is number =>
   typeof points === "number" &&
   Number.isSafeInteger(points) &&

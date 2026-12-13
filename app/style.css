@@ -80,10 +80,34 @@ svg {
   height: 18px;
   flex-shrink: 0;
 }
-.alien {
-  width: 36px;
-  height: 32px;
+.mascot {
+  width: 40px;
+  height: auto;
+  flex: none;
+  image-rendering: pixelated;
+}
+dialog > .row {
+  flex-wrap: nowrap;
+}
+.accountTitle + button {
+  flex: 0 0 44px;
+  border-radius: var(--pill);
+}
+.accountTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.accountTitle .mascot {
+  width: 48px;
+}
+.accountTitle span {
+  font-size: 14px;
+  font-weight: 700;
   color: var(--lime);
+}
+.accountTitle h2 {
+  line-height: 1.2;
 }
 .brand {
   font-size: 28px;
@@ -301,10 +325,8 @@ small {
   font-size: 14px;
   font-weight: 400;
 }
-small .alien {
-  width: 16px;
-  height: 16px;
-  color: #abaaba;
+small .mascot {
+  width: 20px;
 }
 .stats {
   margin-top: 14px;
@@ -573,8 +595,8 @@ h3 {
     font-size: 21px;
     gap: 4px;
   }
-  .alien {
-    width: 26px;
+  .brand .mascot {
+    width: 32px;
   }
   .create,
   nav .primary {

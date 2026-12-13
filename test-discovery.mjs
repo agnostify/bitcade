@@ -114,6 +114,7 @@ try {
     await p.goto("about:blank");
     await p.goto(root + "/#Discover");
     await expect(headline).toHaveText("Skybound");
+    await expect(p.locator(".maker")).toHaveText("Slopcade");
   };
   const next = async (name) => {
     await button("Next game").click();

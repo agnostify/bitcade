@@ -10,6 +10,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { hasScoring } from "./competition";
 import { gameLink } from "./listing";
 import { readCover, readGame } from "./gameFile";
 import { worlds } from "./games";
@@ -36,11 +37,7 @@ export function Cartridge() {
         <path fill="#e2ffb4" d="M43 8h48v4H43zm-4 4h4v48h-4z" />
         <path fill="#8dc94b" d="M43 56h54v3H43zm0 6h54v3H43z" />
         <path fill="#1c2820" d="M49 16h42v35H49z" />
-        <path
-          fill="currentColor"
-          d="M60 23h4v4h-4zm16 0h4v4h-4zm-12 4h12v3h5v4h3v10h-4v-5H60v5h-4V34h3v-4h5z"
-        />
-        <path fill="#1c2820" d="M63 33h4v4h-4zm10 0h4v4h-4z" />
+        <image href="/slopcade.svg" x="54" y="18" width="32" height="32" />
         <path fill="currentColor" d="M64 52h12v12H64z" />
         <path fill="#476d20" d="M64 57h12v3h-3v3h-6v-3h-3z" />
       </g>
@@ -141,7 +138,7 @@ export function UploadGame({
     try {
       const incoming = await readGame(file);
       if (key !== fileVersion.current) return;
-      const scores = incoming.html.includes("bitcade:score");
+      const scores = hasScoring(incoming.html);
       change({ boards: scores, duels: scores });
       setGame(incoming);
       const oldTitle = sourceTitle.current;
@@ -211,8 +208,8 @@ export function UploadGame({
             />
           </label>
           <p id="urlHint" className="helper">
-            Players open your link in a new tab. Linked games don’t have Bitcade
-            scores or duels.
+            Players open your link in a new tab. Linked games don’t have
+            Slopcade scores or duels.
           </p>
           {url && !link && (touched || !url.startsWith("https://")) && (
             <p role="alert">Paste a full link starting with https://</p>
