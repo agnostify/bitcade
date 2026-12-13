@@ -249,6 +249,50 @@ export function GameFeed(props: Props) {
     }
     positioned.current = { id: activeId, index: current };
   }, [current, activeId]);
+  // A drag can cross the midpoint and reverse. Keep the original player
+  // mounted until the browser has settled on a different game.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const settle = () => {
+      if (!el.clientHeight) return;
+      const i = Math.round(el.scrollTop / el.clientHeight);
+      const next = games[Math.max(0, Math.min(games.length - 1, i))];
+      if (next) select(next.id);
+    };
+    if ("onscrollend" in el) {
+      el.addEventListener("scrollend", settle);
+      return () => el.removeEventListener("scrollend", settle);
+    }
+    // Older browsers can pause partway through a drag. Wait until the
+    // finger is lifted and momentum scrolling stops.
+    const target: HTMLDivElement = el;
+    let timer: number;
+    let held = false;
+    const idle = () => {
+      clearTimeout(timer);
+      if (!held) timer = window.setTimeout(settle, 120);
+    };
+    const hold = () => {
+      held = true;
+      clearTimeout(timer);
+    };
+    const release = () => {
+      held = false;
+      idle();
+    };
+    target.addEventListener("scroll", idle);
+    target.addEventListener("touchstart", hold, { passive: true });
+    target.addEventListener("touchend", release);
+    target.addEventListener("touchcancel", release);
+    return () => {
+      clearTimeout(timer);
+      target.removeEventListener("scroll", idle);
+      target.removeEventListener("touchstart", hold);
+      target.removeEventListener("touchend", release);
+      target.removeEventListener("touchcancel", release);
+    };
+  }, [games]);
   const count = games.length;
   const next = games[(current + 1) % count];
   function move(by: number) {
@@ -276,6 +320,7 @@ export function GameFeed(props: Props) {
       )
         return;
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      if (e.key === "ArrowUp" && e.target instanceof HTMLCanvasElement) return;
       e.preventDefault();
       if (!e.repeat) move(e.key === "ArrowDown" ? 1 : -1);
     }
@@ -285,18 +330,7 @@ export function GameFeed(props: Props) {
   if (!count) return <p>Game unavailable.</p>;
   return (
     <section className="feed" aria-label="Discover games">
-      <div
-        ref={scroller}
-        className="reels"
-        tabIndex={0}
-        aria-label="Games"
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          if (!el.clientHeight) return;
-          const i = Math.round(el.scrollTop / el.clientHeight);
-          select(games[Math.max(0, Math.min(count - 1, i))].id);
-        }}
-      >
+      <div ref={scroller} className="reels" tabIndex={0} aria-label="Games">
         {games.map((game, i) => (
           <div className="reel" key={game.id} inert={i !== current}>
             {Math.abs(i - current) <= 1 && (

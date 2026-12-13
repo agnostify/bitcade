@@ -94,6 +94,11 @@ export function Player({
         (e.key === " " && e.target instanceof HTMLButtonElement)
       )
         return;
+      if (autoStart && e.target === c && e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!mode && !e.repeat) start();
+        return;
+      }
       if (["ArrowLeft", "ArrowRight", " "].includes(e.key)) {
         e.preventDefault();
         if (!e.repeat) start();
@@ -115,8 +120,13 @@ export function Player({
       move(e);
       start();
     };
-    if (swipe) c.onpointerup = press;
-    else c.onpointerdown = press;
+    c.onpointerdown = (e) => {
+      if (!swipe || e.pointerType !== "touch") press(e);
+    };
+    if (swipe)
+      c.onpointerup = (e) => {
+        if (e.pointerType === "touch") press(e);
+      };
     c.onpointermove = move;
     window.addEventListener("keydown", key);
     window.addEventListener("keyup", up);
@@ -184,8 +194,12 @@ export function Player({
       }
       if (score !== before) report.current?.(score);
       const ground = height - 37;
-      const project = (pos: number) =>
-        mode ? (pos * (ground - 8)) / 135 : pos + height - 180;
+      // Fit the extra sky above the contact zone. At spawn (-10) the
+      // offset is zero. From y=112 down, blocks and player move 1:1.
+      const project = (pos: number) => {
+        const sky = mode ? Math.max(0, (112 - pos) / 122) : 0;
+        return pos + (height - 180) * (1 - sky * sky);
+      };
       a.fillStyle = "#110f20";
       a.fillRect(0, ground, 320, 37);
       a.fillStyle = "#695595";

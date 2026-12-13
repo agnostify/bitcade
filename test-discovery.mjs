@@ -134,6 +134,58 @@ try {
     await p.getByRole("link", { name: "Add game", exact: true }).click();
     if (method) await button(method).click();
   };
+  // A centered falling block must visibly meet the player at the instant
+  // the game ends or the first point is awarded, even on a tall phone.
+  const gaps = [];
+  for (const [id, name] of [
+    [2, "Starfall"],
+    [3, "Slime Grove"],
+  ]) {
+    const tall = await b.newPage({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const start = new Date("2026-01-01T00:00:00Z");
+    await tall.clock.install({ time: start });
+    await tall.goto(root + "/?src=share#game/" + id + "/play");
+    await expect(tall.locator(".feed h1")).toHaveText(name);
+    await tall.clock.pauseAt(new Date(start.getTime() + 60000));
+    await tall.evaluate(() => {
+      Math.random = () => 0.5;
+      const ctx = CanvasRenderingContext2D.prototype;
+      const fill = ctx.fillRect;
+      const label = ctx.fillText;
+      let bottom = -Infinity;
+      let top;
+      ctx.fillRect = function (x, y, w, h) {
+        if (w === 14 && this.fillStyle === "#150d2d")
+          bottom = Math.max(bottom, y + h);
+        if (w === 18 && this.fillStyle === "#111121") top = y;
+        return fill.call(this, x, y, w, h);
+      };
+      ctx.fillText = function (text, ...args) {
+        if (
+          !window.contact &&
+          (text.includes("Tap to retry") || text.endsWith("• 1"))
+        )
+          window.contact = { text, gap: top - bottom };
+        return label.call(this, text, ...args);
+      };
+    });
+    await tall.getByRole("button", { name: "Play now" }).click();
+    await tall.locator("canvas").waitFor();
+    await tall.clock.runFor(1650);
+    const contact = await tall.evaluate(() => window.contact);
+    assert.match(contact?.text ?? "", id === 2 ? /Tap to retry/ : /• 1$/);
+    gaps.push(Math.round(contact.gap * 10) / 10);
+    await tall.close();
+  }
+  console.log("Portrait gaps at contact, dodge and catch", gaps);
+  assert(
+    gaps.every((gap) => gap <= 0 && gap > -6),
+    "Falling blocks should touch the player at contact",
+  );
   await home();
   for (const width of [1440, 1024, 780, 390, 320]) {
     await p.setViewportSize({ width, height: width >= 1024 ? 900 : 844 });
@@ -166,6 +218,8 @@ try {
       }),
     )
     .toBe(true);
+  await p.keyboard.press("ArrowUp");
+  await expect(p.locator("canvas")).toBeFocused();
   await p.keyboard.press("ArrowDown");
   await expect(headline).toHaveText("Toppleverse");
   await expect(p.locator("canvas,iframe")).toHaveCount(0);
@@ -247,6 +301,39 @@ try {
   );
   await expect(recipient.locator("iframe,canvas")).toHaveCount(0);
   db.exec("DELETE FROM hidden WHERE game=7");
+  await recipient.goto(root);
+  await expect(recipient.locator(".feed h1")).toHaveText("Skybound");
+  await recipient.getByRole("button", { name: "Play now" }).tap();
+  const run = await recipient.locator("canvas").elementHandle();
+  // Drag more than half a screen up, then move back without releasing.
+  const dragTo = (y) =>
+    touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: 155, y }],
+    });
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: 155, y: 650 }],
+  });
+  for (const y of [560, 470, 380, 290, 200, 140]) await dragTo(y);
+  const offset = () =>
+    recipient
+      .locator(".reels")
+      .evaluate((el) => el.scrollTop / el.clientHeight);
+  await expect.poll(offset).toBeGreaterThan(0.5);
+  for (const y of [200, 290, 380, 470, 560, 650]) await dragTo(y);
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect.poll(offset).toBeLessThan(0.01);
+  assert(
+    await run.evaluate((c) => c.isConnected),
+    "Reversing a swipe lost the running game",
+  );
+  await swipeUp();
+  await expect(recipient.locator(".feed h1")).toHaveText("Toppleverse");
+  await expect(recipient.locator("canvas,iframe")).toHaveCount(0);
   await recipient.close();
   await home();
   await addGame();
