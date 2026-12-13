@@ -109,6 +109,7 @@ try {
         HOME: process.env.HOME,
         VERCEL: "",
         BITCADE_ORIGIN: origin,
+        BITCADE_TEST_STARTERS: "1",
         BITCADE_DATA: dir,
         BITCADE_POSTGRES: pg ? "1" : "0",
         DATABASE_URL: databaseUrl,

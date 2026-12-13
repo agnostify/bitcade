@@ -42,6 +42,61 @@ import { UploadGame } from "./UploadGame";
 import { Arena } from "./Arena";
 import { PlayOptions, Preview } from "./Scoreboards";
 import { codePattern } from "./competition";
+import { Categories, CategoryField } from "./Categories";
+import {
+  byline,
+  credit,
+  categoryOf,
+  categoryName,
+  isCategory,
+  type Category,
+} from "./collection";
+
+function GameCredit({ game }: { game: Game }) {
+  const item = credit(game);
+  if (!item)
+    return (
+      <p>
+        {byline(game)} · {game.description}
+      </p>
+    );
+  const repo = "https://github.com/" + item.repo;
+  return (
+    <div className="credit">
+      <p>{item.description}</p>
+      {game.author !== "bitcade" && <small>Listed by @{game.author}</small>}
+      <div>
+        <a
+          href={"https://github.com/" + item.repo.split("/")[0]}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {byline(game)} <ArrowUpRight />
+        </a>
+        <a href={repo} target="_blank" rel="noopener noreferrer">
+          <CodeXml /> Source code
+        </a>
+        <a
+          href={repo + "/blob/HEAD/" + item.licenseFile}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {item.license} code license
+        </a>
+        {!item.cover.endsWith(".svg") && (
+          <a
+            href="/picks/credits.txt"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Cover credits
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const initial: State = {
   games: worlds.map((title, i) => ({
     id: i + 1,
@@ -124,6 +179,8 @@ export default function Arcade() {
   const [s, set] = useState(initial),
     [page, go] = useState("Discover"),
     [q, search] = useState(""),
+    [filter, selectFilter] = useState<Category | "">(""),
+    [studioCategory, setStudioCategory] = useState<Category | "">(""),
     [startAt, focusGame] = useState(0),
     [sort, sortBy] = useState(0),
     [auth, sign] = useState(""),
@@ -173,6 +230,7 @@ export default function Arcade() {
           JSON.stringify(
             {
               format: "bitcade/1",
+              category: studioCategory,
               title,
               description,
               mode,
@@ -197,8 +255,17 @@ export default function Arcade() {
     if (!f) return;
     try {
       if (f.size > 16000) throw Error();
-      const { format, title, description, mode, world, speed, boards, duels } =
-        JSON.parse(await f.text());
+      const {
+        format,
+        title,
+        description,
+        mode,
+        world,
+        speed,
+        boards,
+        duels,
+        category,
+      } = JSON.parse(await f.text());
       if (
         format !== "bitcade/1" ||
         typeof title !== "string" ||
@@ -215,6 +282,7 @@ export default function Arcade() {
       )
         throw Error();
       edit({ title, description, mode, world, speed, html: "" });
+      setStudioCategory(isCategory(category) ? category : "");
       setStudioFeatures({ boards: boards !== false, duels: duels !== false });
       importGame(true);
       choose("studio");
@@ -228,33 +296,57 @@ export default function Arcade() {
   const game = s.games.find(
       (g) => g.id === s.id && g.id === Number(page.split("/")[1]),
     ),
-    startersFirst = s.games
+    filtered = s.games.filter((g) => !filter || categoryOf(g) === filter),
+    startersFirst = filtered
       .filter((g) => g.id <= worlds.length)
       .sort((a, b) => a.id - b.id),
+    community = filtered.filter((g) => g.id > worlds.length && !g.pick),
+    featured = filtered.filter((g) => g.pick),
     first =
-      s.games.find((g) => g.id === startAt) || startersFirst[0] || s.games[0],
+      filtered.find((g) => g.id === startAt) ||
+      featured[0] ||
+      startersFirst[0] ||
+      community[0],
     feed = first
       ? [
           first,
-          ...s.games.filter((g) => g.id > worlds.length && g !== first),
-          ...startersFirst.filter((g) => g !== first),
+          ...[...community, ...featured, ...startersFirst].filter(
+            (g) => g !== first,
+          ),
         ]
       : [];
+  const categoryPath = (base: string, value = filter) =>
+    "#" + base + (value ? "/" + value : "");
+  function filterGames(next: Category | "") {
+    // Changing a filter is local. Keep the search text and don't re-fetch games.
+    if (loading || filter === next) return;
+    history.replaceState(
+      { ...history.state, feedGame: undefined },
+      "",
+      categoryPath(page, next),
+    );
+    focusGame(0);
+    selectFilter(next);
+  }
   const discover = page === "Discover" && !q;
-  const ranked = [...s.games].sort(
+  const ranked = [...(page === "Browse" ? filtered : s.games)].sort(
     (a, b) => b.players - a.players || b.likes - a.likes || a.id - b.id,
   );
   const list = (
     sort === 0
       ? ranked
-      : [...s.games].sort((a, b) =>
+      : [...filtered].sort((a, b) =>
           sort === 1 ? b.id - a.id : b.likes - a.likes || b.id - a.id,
         )
   ).filter((g) =>
     (
       g.title +
       " " +
-      g.author +
+      byline(g) +
+      " " +
+      (credit(g)?.repo || "") +
+      " " +
+      categoryName(g) +
       " " +
       (gameLabel(g) + (g.uploaded ? " HTML ZIP" : ""))
     )
@@ -296,11 +388,17 @@ export default function Arcade() {
           : route === "Create" || route === "Create/link"
             ? "link"
             : "upload";
-      const path = shared
-        ? "Discover"
-        : route.startsWith("Create/")
-          ? "Create"
-          : route;
+      const group = route.match(/^(Discover|Browse)\/([a-z]+)$/);
+      const pick = route.match(/^pick\/([a-z0-9-]+)$/);
+      const rawCategory = group?.[2];
+      selectFilter(isCategory(rawCategory) ? rawCategory : "");
+      const path = group
+        ? group[1]
+        : pick || shared
+          ? "Discover"
+          : route.startsWith("Create/")
+            ? "Create"
+            : route;
       go(path);
       focusGame(sharedId);
       if (path === "Jam" || path === "Create") choose(method);
@@ -319,6 +417,16 @@ export default function Arcade() {
             request === requested.current &&
             (location.hash.slice(1) || "Discover") === route
           ) {
+            if (pick) {
+              const target = v.games.find(
+                (g: Game) => credit(g)?.slug === pick[1],
+              );
+              if (target) {
+                location.replace("#game/" + target.id);
+                return;
+              }
+              go("Unavailable");
+            }
             if (shared) {
               const target = v.games.find((g: Game) => g.id === sharedId);
               if (!target) go("Unavailable");
@@ -444,6 +552,7 @@ export default function Arcade() {
       }
       if (action === "publish") {
         edit(draft);
+        setStudioCategory("");
         setStudioFeatures({ boards: true, duels: true });
         importGame(false);
         idea("");
@@ -508,7 +617,7 @@ export default function Arcade() {
           {cover(g)}
           <span>
             <strong>{g.title}</strong>
-            <small>@{g.author}</small>
+            <small>{byline(g)}</small>
           </span>
           <Users />
           {g.players}
@@ -560,7 +669,7 @@ export default function Arcade() {
           <div className="links">
             <a
               className={page === "Discover" ? "active" : ""}
-              href="#Discover"
+              href={categoryPath("Discover")}
               onClick={() => search("")}
             >
               <Compass />
@@ -568,7 +677,7 @@ export default function Arcade() {
             </a>
             <a
               className={page === "Browse" ? "active browseLink" : "browseLink"}
-              href="#Browse"
+              href={categoryPath("Browse")}
             >
               <LayoutGrid />
               Browse
@@ -590,7 +699,7 @@ export default function Arcade() {
               placeholder="Search"
               onChange={(e) => {
                 if (page !== "Browse") {
-                  history.pushState(null, "", "#Browse");
+                  history.pushState(null, "", categoryPath("Browse"));
                   go("Browse");
                 }
                 search(e.target.value);
@@ -623,16 +732,25 @@ export default function Arcade() {
           (!(page === "Create" || page === "Jam") || creation === "studio") && (
             <p role="alert">{error}</p>
           )}
+        {(discover || page === "Browse") && !loading && (
+          <Categories value={filter} change={filterGames} />
+        )}
         {discover ? (
           loading ? (
             <div className="feedLoading" role="status">
               Loading game…
             </div>
+          ) : !feed.length ? (
+            <div className="emptyCategory">
+              <p>No games in this category yet.</p>
+              <a href="#Create">Add a game</a>
+              <button onClick={() => filterGames("")}>Show all games</button>
+            </div>
           ) : (
             <GameFeed
               games={feed}
               user={s.user}
-              key={startAt}
+              key={filter + "-" + startAt}
               busy={busy}
               launch={async (g) => {
                 if (!s.user) return publicGame(g.id);
@@ -685,8 +803,9 @@ export default function Arcade() {
                     {q ? "Search results" : "Explore games"}
                   </h2>
                   <button
+                    disabled={!list.length}
                     onClick={() =>
-                      open(s.games[Math.floor(Math.random() * s.games.length)])
+                      open(list[Math.floor(Math.random() * list.length)])
                     }
                   >
                     <Shuffle />
@@ -718,7 +837,8 @@ export default function Arcade() {
                       <div className="info">
                         <strong>{g.title}</strong>
                         <small>
-                          <Alien />@{g.author}
+                          <Alien />
+                          {byline(g)}
                         </small>
                         {!!(g.players || g.likes || g.comments) && stats(g)}
                       </div>
@@ -728,7 +848,13 @@ export default function Arcade() {
                 {!list.length && (
                   <p>
                     No matches.{" "}
-                    <button onClick={() => search("")}>Clear search</button>
+                    {q ? (
+                      <button onClick={() => search("")}>Clear search</button>
+                    ) : (
+                      <button onClick={() => filterGames("")}>
+                        Show all games
+                      </button>
+                    )}
                   </p>
                 )}
               </section>
@@ -809,7 +935,7 @@ export default function Arcade() {
                           {cover(g)}
                           <span>
                             <strong>{g.title}</strong>
-                            <small>@{g.author}</small>
+                            <small>{byline(g)}</small>
                           </span>
                           <Play />
                         </button>
@@ -921,6 +1047,7 @@ export default function Arcade() {
                           run("publish", {
                             ...d,
                             ...studioFeatures,
+                            category: studioCategory,
                             jam: page === "Jam",
                             kind: imported ? "cartridge" : "studio",
                             html: "",
@@ -949,6 +1076,10 @@ export default function Arcade() {
                           }
                         />
                       </label>
+                      <CategoryField
+                        value={studioCategory}
+                        change={setStudioCategory}
+                      />
                       <h3>Game background</h3>
                       <p className="helper">
                         Players see this picture in the arcade and behind the
@@ -1059,9 +1190,7 @@ export default function Arcade() {
                 {copyLabel}
               </button>
             </div>
-            <p>
-              @{game.author} · {game.description}
-            </p>
+            <GameCredit game={game} />
             {!!game.uploaded && (
               <small>
                 Community game. Never enter passwords or personal information in

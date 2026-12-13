@@ -66,6 +66,7 @@ try {
         HOME: process.env.HOME,
         NODE_ENV: "production",
         BITCADE_ORIGIN: base,
+        BITCADE_TEST_STARTERS: "1",
         BITCADE_DATA: dir,
         BITCADE_TEST_MAIL: "1",
         RESEND_API_KEY: "",

@@ -10,6 +10,8 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { CategoryField } from "./Categories";
+import type { Category } from "./collection";
 import { gameLink } from "./listing";
 import { readCover, readGame } from "./gameFile";
 import { worlds } from "./games";
@@ -83,12 +85,14 @@ export function UploadGame({
     description: "",
     cover: "",
     world: 1,
+    category: "" as Category | "",
   });
   const [linkDetails, editLink] = useState({
     title: "",
     description: "",
     cover: "",
     world: 1,
+    category: "" as Category | "",
   });
   const details = linked ? linkDetails : fileDetails;
   const edit = linked ? editLink : editFile;
@@ -371,6 +375,10 @@ export function UploadGame({
                 />
               </label>
               <small>{200 - description.length} characters left</small>
+              <CategoryField
+                value={details.category}
+                change={(category) => edit({ ...details, category })}
+              />
             </div>
             <div className="cardEditor">
               <h3>Game cover</h3>
