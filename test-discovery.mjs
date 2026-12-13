@@ -115,6 +115,7 @@ try {
     await p.goto("about:blank");
     await p.goto(root + "/#Discover");
     await expect(headline).toHaveText("Skybound");
+    await expect(p.locator(".maker")).toHaveText("Slopcade");
   };
   const next = async (name) => {
     await button("Next game").click();
@@ -565,6 +566,36 @@ try {
   ).toBeEnabled();
   await expect(phone.locator(".feed h1")).toHaveText("Storm Passage");
   await phone.close();
+  // Only the launch entry gets the Jam credit, even with a duplicate upload.
+  db.exec(
+    "UPDATE games SET title='Orbit Skip', author='bitcade_jam' WHERE id=7",
+  );
+  add.run(99, "Orbit Skip", "Go", "bitcade_jam", plain);
+  db.exec(
+    "INSERT OR REPLACE INTO releases VALUES(7,0,'jam-upload'),(99,0,'jam-upload')",
+  );
+  const credits = await b.newPage();
+  await credits.goto(root + "/#Browse", { waitUntil: "networkidle" });
+  const search = credits.getByLabel("Search games");
+  const cards = credits.locator(".card");
+  await search.fill("bitcade_jam");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.getByText("Slopcade Jam", { exact: true })).toBeVisible();
+  await expect(cards.getByText("@bitcade_jam", { exact: true })).toBeVisible();
+  await search.fill("Slopcade Jam");
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText("Orbit Skip");
+  await search.fill("bitcade");
+  await expect(cards.getByText("Skybound", { exact: true })).toBeVisible();
+  db.exec("DELETE FROM releases WHERE game=7");
+  await credits.reload({ waitUntil: "networkidle" });
+  await search.fill("bitcade_jam");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.getByText("@bitcade_jam", { exact: true })).toHaveCount(2);
+  await credits.close();
+  console.log(
+    "Passed original Jam credit and search by handle or display name",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Passed responsive feed, active-only play, clicks, keyboard, links, preview, retry, guest signup, newest upload, counting, 100 XP and search",

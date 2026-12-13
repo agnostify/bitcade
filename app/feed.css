@@ -737,9 +737,30 @@ body:has(.feedPage) {
     font-size: 13px;
   }
 }
-@media (max-width: 380px) {
-  .brand .alien {
+.navXP::before {
+  content: "· ";
+}
+@media (max-width: 460px) {
+  .feedHeader nav a.primary {
+    flex-direction: column;
+    gap: 0;
+    line-height: 16px;
+  }
+  .feedHeader .navXP::before {
+    content: none;
+  }
+}
+@media (max-width: 430px) {
+  nav .create {
+    padding: 0;
+  }
+  nav .create svg {
     display: none;
+  }
+}
+@media (max-width: 400px) {
+  .brand .mascot {
+    width: 28px;
   }
   .feedHeader nav {
     gap: 6px;
@@ -750,9 +771,6 @@ body:has(.feedPage) {
   .feedHeader nav .primary {
     font-size: 12px;
     padding: 0 8px;
-  }
-  .feedHeader nav .create svg {
-    display: none;
   }
   .upNext {
     gap: 6px;
@@ -765,6 +783,24 @@ body:has(.feedPage) {
   }
   .gameCaption {
     right: 78px;
+  }
+}
+@media (max-width: 350px) {
+  .brand .mascot {
+    width: 24px;
+  }
+  .feedHeader nav {
+    font-size: 13px;
+    gap: 4px;
+  }
+  nav .brand,
+  .feedHeader nav .brand {
+    gap: 3px;
+    font-size: 16px;
+  }
+  nav .primary,
+  .feedHeader nav .primary {
+    padding: 0 6px;
   }
 }
 @media (max-height: 550px) {

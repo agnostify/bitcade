@@ -125,15 +125,9 @@ const draft = {
   mode: 0,
   html: "",
 };
-function Alien() {
+function Logo() {
   return (
-    <svg viewBox="0 0 13 10" className="alien" aria-hidden>
-      <path
-        fill="currentColor"
-        fillRule="evenodd"
-        d="M2 0h1v1H2zm8 0h1v1h-1zM3 1h1v1H3zm6 0h1v1H9zM2 3h2V2h5v1h2v1h1v1h1v4h-2V7h-1v2H3V7H2v2H0V5h1V4h1zm1 2v1.5h2V5zm5 0v1.5h2V5zM2 9h2v1H2zm7 0h2v1H9z"
-      />
-    </svg>
+    <img className="mascot" src="/slopcade.svg" width="40" height="40" alt="" />
   );
 }
 async function publicGame(id: number) {
@@ -229,6 +223,7 @@ export default function Arcade() {
         [
           JSON.stringify(
             {
+              // Keep new exports readable by earlier Studio versions.
               format: "bitcade/1",
               category: studioCategory,
               title,
@@ -247,7 +242,7 @@ export default function Arcade() {
     );
     a.download =
       (title.trim().replace(/[^a-z0-9_-]/gi, "-") || "my-game") +
-      ".bitcade.json";
+      ".slopcade.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -267,7 +262,7 @@ export default function Arcade() {
         category,
       } = JSON.parse(await f.text());
       if (
-        format !== "bitcade/1" ||
+        (format !== "slopcade/1" && format !== "bitcade/1") ||
         typeof title !== "string" ||
         title.length > 40 ||
         typeof description !== "string" ||
@@ -289,7 +284,7 @@ export default function Arcade() {
       test(true);
       warn("");
     } catch {
-      warn("Choose a .bitcade.json game exported from Studio.");
+      warn("Choose a .slopcade.json game exported from Studio.");
     }
   }
   const dialog = useRef<HTMLDialogElement>(null);
@@ -347,6 +342,8 @@ export default function Arcade() {
       (credit(g)?.repo || "") +
       " " +
       categoryName(g) +
+      " " +
+      g.author +
       " " +
       (gameLabel(g) + (g.uploaded ? " HTML ZIP" : ""))
     )
@@ -663,8 +660,8 @@ export default function Arcade() {
       <header className={discover ? "feedHeader" : undefined}>
         <nav>
           <a className="brand" href="#Discover" onClick={() => search("")}>
-            <Alien />
-            Bitcade
+            <Logo />
+            Slopcade
           </a>
           <div className="links">
             <a
@@ -712,7 +709,8 @@ export default function Arcade() {
           </a>
           {s.user ? (
             <a className="primary" href="#Profile">
-              Lv. {1 + Math.floor(s.xp / 200)} · {s.xp} XP
+              Lv. {1 + Math.floor(s.xp / 200)}
+              <span className="navXP">{s.xp} XP</span>
             </a>
           ) : (
             <>
@@ -837,7 +835,7 @@ export default function Arcade() {
                       <div className="info">
                         <strong>{g.title}</strong>
                         <small>
-                          <Alien />
+                          <Logo />
                           {byline(g)}
                         </small>
                         {!!(g.players || g.likes || g.comments) && stats(g)}
@@ -866,7 +864,7 @@ export default function Arcade() {
         ) : page === "Profile" ? (
           <section className="narrow">
             <h2>
-              <Alien />@{s.user}
+              <Logo />@{s.user}
             </h2>
             <p>
               Level {1 + Math.floor(s.xp / 200)} · {s.xp} XP
@@ -1005,13 +1003,13 @@ export default function Arcade() {
                       speed.
                     </p>
                     <details>
-                      <summary>Import or export a Bitcade game</summary>
+                      <summary>Import or export a Slopcade game</summary>
                       <label>
-                        Import a .bitcade.json file
+                        Import a .slopcade.json file
                         <input
                           type="file"
                           accept=".json"
-                          aria-label="Import Bitcade game"
+                          aria-label="Import Slopcade game"
                           onChange={(e) => openDraft(e.target.files?.[0])}
                         />
                       </label>
@@ -1207,7 +1205,7 @@ export default function Arcade() {
               <div className="externalGame">
                 {cover(game)}
                 <p>
-                  This game opens outside Bitcade on{" "}
+                  This game opens outside Slopcade on{" "}
                   <b>{new URL(game.link).host}</b>.
                 </p>
                 <a
@@ -1322,29 +1320,38 @@ export default function Arcade() {
           <footer>
             <CodeXml />
             <a href="https://github.com/agnostify/bitcade">
-              Bitcade · Free & open source · MIT
+              Slopcade · Free & open source · MIT
             </a>
           </footer>
         )}
       </main>
-      <dialog ref={dialog} onCancel={() => sign("")}>
+      <dialog
+        aria-labelledby="account-title"
+        ref={dialog}
+        onCancel={() => sign("")}
+      >
         <div className="row">
-          <h2>
-            <Alien />
-            {
-              (
+          <div className="accountTitle">
+            <Logo />
+            <div>
+              <span>Slopcade</span>
+              <h2 id="account-title">
                 {
-                  signup: "Sign up",
-                  login: "Log in",
-                  sendCode: "Add recovery email",
-                  verify: "Verify email",
-                  forgot: "Forgot password?",
-                  reset: "Reset password",
-                  ready: "Account created",
-                } as Record<string, string>
-              )[auth]
-            }
-          </h2>
+                  (
+                    {
+                      signup: "Sign up",
+                      login: "Log in",
+                      sendCode: "Add recovery email",
+                      verify: "Verify email",
+                      forgot: "Forgot password?",
+                      reset: "Reset password",
+                      ready: "Account created",
+                    } as Record<string, string>
+                  )[auth]
+                }
+              </h2>
+            </div>
+          </div>
           <button aria-label="Close" onClick={() => sign("")}>
             <X />
           </button>

@@ -323,7 +323,7 @@ try {
   assert.equal(accepted.xp, 100);
   await page.goto(root + "/#Create/studio");
   await page.locator(".studio summary").first().click();
-  const draft = page.getByLabel("Import Bitcade game");
+  const draft = page.getByLabel("Import Slopcade game");
   const field = page.getByLabel("Category (optional)");
   await field.selectOption("arcade");
   await draft.setInputFiles({

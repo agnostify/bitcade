@@ -24,7 +24,7 @@ const inbox = createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   const msg = JSON.parse(body);
   assert.equal(req.url, "/mail");
-  assert.equal(msg.from, "Bitcade <bitcade@agnostify.com>");
+  assert.equal(msg.from, "Slopcade <slopcade@agnostify.com>");
   assert.equal(req.headers.authorization, undefined);
   if (msg.to[0] === "full@example.test") {
     res.writeHead(429).end();
@@ -90,6 +90,15 @@ try {
     });
   const state = await (await fetch(url)).json();
   assert.equal(state.mailEnabled, true);
+  for (const name of ["SlopCade", "bitcade", "Bitcade_Jam"]) {
+    const result = await send({
+      action: "signup",
+      name,
+      password: randomUUID(),
+    });
+    assert.equal(result.status, 400);
+    assert.match((await result.json()).error, /reserved/);
+  }
   browser = await chromium.launch();
   const phone = await browser.newPage({
     viewport: { width: 390, height: 844 },
@@ -104,8 +113,17 @@ try {
   await expect(
     phone.getByRole("heading", { name: "One Button Jam" }),
   ).toBeVisible();
-  await phone.getByRole("button", { name: "Sign up", exact: true }).click();
+  await expect(phone).toHaveTitle(/Slopcade/);
+  await expect(phone.locator("nav .brand")).toHaveText("Slopcade");
+  const signup = phone.getByRole("button", { name: "Sign up", exact: true });
+  const brand = await phone.locator("nav .brand").boundingBox();
+  const button = await signup.boundingBox();
+  assert.equal(button.y, brand.y, "Sign up must stay next to the logo");
+  assert.ok(button.x + button.width <= 390);
+  await signup.click();
   const form = phone.locator("dialog");
+  await expect(form.locator(".accountTitle")).toContainText("Slopcade");
+  await expect(form.locator(".mascot")).toHaveAttribute("src", "/slopcade.svg");
   await expect(form.getByLabel("Email (optional)")).toBeVisible();
   await phone.screenshot({ path: "test-results/registration.png" });
   await form.getByLabel("Handle").fill("tester");
@@ -119,21 +137,31 @@ try {
   const verification = delivered[0];
   assert.deepEqual(verification.to, [email]);
   assert.equal(typeof verification.html, "string");
-  assert.equal(verification.subject, "Your Bitcade verification code");
+  assert.equal(verification.subject, "Your Slopcade verification code");
   const links = ["https://agnostify.com/", "https://agnostify.com/newsletter"];
   assert.ok(verification.text.split("\n").includes(code()));
   for (const link of links)
     assert.ok(verification.text.split("\n").includes(link));
   for (const body of [verification.text, verification.html]) {
-    assert.match(body, /@tester/);
+    assert.match(body, /Enter this code in Slopcade for @tester/);
+    assert.doesNotMatch(body, /Bitcade(?!\.agnostify\.com)/i);
     assert.match(body, /10 minutes/);
     assert.ok(!body.includes(email));
   }
   const message = await browser.newPage({
     viewport: { width: 320, height: 600 },
   });
-  await message.route("**/*", (route) => route.abort());
+  await message.route("**/*", (route) =>
+    route.request().url() === "https://bitcade.agnostify.com/slopcade.png"
+      ? route.fulfill({ path: "public/slopcade.png", contentType: "image/png" })
+      : route.abort(),
+  );
   await message.setContent(verification.html);
+  assert.ok(
+    await message
+      .getByAltText("Slopcade")
+      .evaluate((img) => img.naturalWidth > 0),
+  );
   const digits = message.getByText(code(), { exact: true });
   await expect(digits).toBeVisible();
   await digits.click();
@@ -142,7 +170,7 @@ try {
     code(),
   );
   const logo = await message.locator("img").getAttribute("src");
-  assert.equal(logo, "https://bitcade.agnostify.com/bitcade-alien.png");
+  assert.equal(logo, "https://bitcade.agnostify.com/slopcade.png");
   assert.equal((await fetch(base + new URL(logo).pathname)).status, 200);
   assert.deepEqual(
     await message
@@ -180,7 +208,8 @@ try {
   await login.locator(".primary").click();
   await login.getByLabel("Eight-digit code").waitFor();
   assert.equal(delivered.length, 2);
-  assert.equal(delivered.at(-1).subject, "Reset your Bitcade password");
+  assert.equal(delivered.at(-1).subject, "Reset your Slopcade password");
+  assert.match(delivered.at(-1).text, /Your Slopcade code/);
   assert.equal(delivered.at(-1).html, undefined);
   assert.doesNotMatch(delivered.at(-1).text, /agnostify|newsletter/i);
   await login.getByRole("button", { name: "Close" }).click();
@@ -290,6 +319,14 @@ try {
   assert.equal((await fetch(url + "/game?id=1")).status, 404);
   await exec("DELETE FROM hidden WHERE game=1");
   assert.equal((await fetch(url + "/game?id=1")).status, 200);
+  // Reservations apply only to new signups.
+  for (const name of ["slopcade", "bitcade_jam"]) {
+    await exec(
+      `INSERT INTO users SELECT '${name}',salt,hash FROM users WHERE name='tester'`,
+    );
+    const legacy = await send({ action: "login", name, password: newPassword });
+    assert.equal((await legacy.json()).user, name);
+  }
   local?.close();
   console.log(
     "Passed send budget, publish rollback, old thread parent and guest visibility",

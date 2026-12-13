@@ -1,6 +1,7 @@
 import { chromium, expect } from "@playwright/test";
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 mkdirSync("test-results", { recursive: true });
 const url = "http://127.0.0.1:3237";
@@ -61,8 +62,8 @@ try {
     await a.locator("canvas").waitFor({ timeout: 96000 });
     console.log("AI generated a playable preview");
   }
-  await a.getByText("Import or export a Bitcade game").click();
-  await a.getByLabel("Import Bitcade game").setInputFiles({
+  await a.getByText("Import or export a Slopcade game").click();
+  await a.getByLabel("Import Slopcade game").setInputFiles({
     name: "forest.bitcade.json",
     mimeType: "application/json",
     buffer: Buffer.from(
@@ -75,6 +76,31 @@ try {
         speed: 2,
       }),
     ),
+  });
+  await expect(a.getByLabel("Game title")).toHaveValue("Forest Dash");
+  const exported = a.waitForEvent("download");
+  await a.getByText("Export game", { exact: true }).click();
+  const file = await exported;
+  expect(file.suggestedFilename()).toBe("Forest-Dash.slopcade.json");
+  const buffer = readFileSync(await file.path());
+  expect(JSON.parse(buffer).format).toBe("bitcade/1");
+  // Files created with the alternate format identifier still open.
+  await a.getByLabel("Import Slopcade game").setInputFiles({
+    name: file.suggestedFilename(),
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        ...JSON.parse(buffer),
+        format: "slopcade/1",
+        title: "Another game",
+      }),
+    ),
+  });
+  await expect(a.getByLabel("Game title")).toHaveValue("Another game");
+  await a.getByLabel("Import Slopcade game").setInputFiles({
+    name: file.suggestedFilename(),
+    mimeType: "application/json",
+    buffer,
   });
   await expect(a.getByLabel("Game title")).toHaveValue("Forest Dash");
   await a.getByLabel("Description and controls").fill("Tap to start");

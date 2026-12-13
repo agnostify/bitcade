@@ -1,6 +1,6 @@
-Bitcade cover credits
+Slopcade cover credits
 
-The screenshots listed here come from each project’s own repository. The accompanying license text is reproduced below each source. The illustrated covers are original to Bitcade.
+The screenshots listed here come from each project’s own repository. The accompanying license text is reproduced below each source. The illustrated covers are original to Slopcade.
 
 Storm Passage by Heldeneye
 https://github.com/heldeneye/storm-passage/blob/d19e7d594603a177ae038a84e8d442b9b40ba220/docs/storm-horizon.jpg

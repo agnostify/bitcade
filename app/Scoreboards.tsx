@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Trophy, Users, RefreshCw, Check } from "lucide-react";
-import { scoreExample, type Board, type Options } from "./competition";
+import {
+  hasScoring,
+  scoreExample,
+  type Board,
+  type Options,
+} from "./competition";
 import type { Game } from "./games";
 import { Player } from "./Player";
 
@@ -105,7 +110,7 @@ export function Preview({
         {points !== undefined
           ? "Score received · " + points
           : game.html
-            ? game.html.includes("bitcade:score")
+            ? hasScoring(game.html)
               ? "Waiting for a score from your game…"
               : "Try your game before publishing."
             : "Play to test scoring."}

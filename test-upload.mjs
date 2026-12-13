@@ -248,7 +248,7 @@ try {
       '<title>Tap Toy</title><link rel="stylesheet" href="styles/main.css"><script defer src="/assets/play.js"></script><button>Tap here</button><img src="dot.png"><picture><source srcset="/art/hero\u00a0wide.png 1x, dot.png 2x"><img id="responsive"></picture>',
     ),
     "demo/assets/play.js": strToU8(
-      'const cache={fetch:()=> "dot"}; const sprite=new Image();sprite.id="sprite";sprite.src="/art/"+"hero%C2%A0wide.png";document.body.append(sprite);const copy=new Image();copy.id="copy";copy.src=cache.fetch()+".png";document.body.append(copy);const music=new Audio("ding.wav");music.id="music";document.body.append(music);const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"bitcade:score",score:7},"*")}',
+      'const cache={fetch:()=> "dot"}; const sprite=new Image();sprite.id="sprite";sprite.src="/art/"+"hero%C2%A0wide.png";document.body.append(sprite);const copy=new Image();copy.id="copy";copy.src=cache.fetch()+".png";document.body.append(copy);const music=new Audio("ding.wav");music.id="music";document.body.append(music);const b=document.querySelector("button");b.onclick=()=>{b.textContent="You win";parent.postMessage({type:"slopcade:score",score:7},"*")}',
     ),
     "demo/styles/main.css": strToU8(
       "button{color:rgb(12, 34, 56);background-image:url(../dot.png)}",

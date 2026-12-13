@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { validScore } from "./competition";
+import { isScoreType, validScore } from "./competition";
 
 // Every Studio opponent gets the same sequence, including on a retry.
 function sequence(seed: number) {
@@ -38,7 +38,7 @@ export function Player({
       if (
         !frameRef.current ||
         event.source !== frameRef.current.contentWindow ||
-        event.data?.type !== "bitcade:score"
+        !isScoreType(event.data?.type)
       )
         return;
       if (validScore(event.data.score)) report.current?.(event.data.score);
