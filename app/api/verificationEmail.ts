@@ -39,7 +39,7 @@ ${newsletter}`;
     <div style="max-width:420px;margin:0 auto">
       <img src="https://bitcade.agnostify.com/bitcade-alien.png" width="52" height="40" alt="" style="display:block;margin:0 auto;border:0">
       <h1 style="margin:18px 0 20px;font-size:26px;line-height:32px;letter-spacing:-0.6px">Verify your email</h1>
-      <div style="border:1px solid #363743;border-radius:14px;background:#1b1c25;padding:18px 0;color:#bdff60;font:bold 34px/42px 'Courier New',monospace;letter-spacing:4px;white-space:nowrap;user-select:all">${code}</div>
+      <div style="border:1px solid #363743;border-radius:14px;background:#1b1c25;padding:18px 0;color:#bdff60;font:bold 34px/42px 'Courier New',monospace;letter-spacing:4px;white-space:nowrap;-webkit-user-select:all;user-select:all">${code}</div>
       <p style="margin:20px 0 0;font-size:16px;line-height:24px;overflow-wrap:anywhere">${safeInstruction}<br>${expiry}</p>
       <p style="margin:16px 0 24px;color:#b6b6c4;font-size:14px;line-height:21px">${notice}</p>
       <div style="border-top:1px solid #32333e;padding-top:12px;color:#b6b6c4;font-size:14px;line-height:22px">

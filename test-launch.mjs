@@ -116,6 +116,7 @@ try {
   const code = () => delivered.at(-1).text.match(/\b\d{8}\b/)[0];
   assert.equal(delivered.length, 1);
   const verification = delivered[0];
+  assert.deepEqual(verification.to, [email]);
   assert.equal(typeof verification.html, "string");
   assert.equal(verification.subject, "Your Bitcade verification code");
   const links = ["https://agnostify.com/", "https://agnostify.com/newsletter"];
@@ -132,7 +133,16 @@ try {
   });
   await message.route("**/*", (route) => route.abort());
   await message.setContent(verification.html);
-  await expect(message.getByText(code(), { exact: true })).toBeVisible();
+  const digits = message.getByText(code(), { exact: true });
+  await expect(digits).toBeVisible();
+  await digits.click();
+  assert.equal(
+    await message.evaluate(() => window.getSelection().toString()),
+    code(),
+  );
+  const logo = await message.locator("img").getAttribute("src");
+  assert.equal(logo, "https://bitcade.agnostify.com/bitcade-alien.png");
+  assert.equal((await fetch(base + new URL(logo).pathname)).status, 200);
   assert.deepEqual(
     await message
       .locator("a")
