@@ -1,0 +1,351 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  ChevronUp,
+  ChevronDown,
+  CircleAlert,
+  Heart,
+  Link2,
+  MessageCircle,
+  Play,
+  Trophy,
+  X,
+  Check,
+  LoaderCircle,
+  Info,
+} from "lucide-react";
+import { Game, coverURL, worlds } from "./games";
+import { Solo } from "./Scoreboards";
+
+type Props = {
+  games: Game[];
+  user: string;
+  busy: boolean;
+  launch: (game: Game) => Promise<string>;
+  visit: (game: Game) => void;
+  like: (game: Game) => void;
+  details: (game: Game, discussion?: boolean) => void;
+  copy: (game: Game) => Promise<boolean>;
+  signup: () => void;
+};
+
+function GameStage({
+  game,
+  user,
+  launch,
+  visit,
+  signup,
+  like,
+  details,
+  copy,
+  busy,
+}: Omit<Props, "games"> & { game: Game }) {
+  const [file, setFile] = useState<string>();
+  const [pending, wait] = useState(false);
+  const [error, warn] = useState("");
+  const [copied, confirm] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const external = game.link ? new URL(game.link) : null;
+  const playing = file !== undefined;
+  const host = external?.host;
+
+  // The card unmounts when it leaves the feed. A late file belongs only
+  // to that card, never the next game, even if the user swipes back.
+  async function start() {
+    if (pending || playing || external) return;
+    wait(true);
+    warn("");
+    try {
+      setFile(await launch(game));
+    } catch (e) {
+      warn(
+        e instanceof Error ? e.message : "Game unavailable. Try the next game.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = window.setTimeout(() => confirm(false), 2200);
+    return () => clearTimeout(timeout);
+  }, [copied]);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (
+        e.key === " " &&
+        !external &&
+        !playing &&
+        (e.target === document.body ||
+          e.target === button.current ||
+          (e.target instanceof HTMLElement && e.target.matches(".reels")))
+      ) {
+        e.preventDefault();
+        button.current?.click();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [playing, host]);
+
+  function stop() {
+    setFile(undefined);
+    requestAnimationFrame(() => button.current?.focus({ preventScroll: true }));
+  }
+  return (
+    <>
+      <div className={"stage" + (playing ? " inPlay" : "")}>
+        {!playing && !external && (
+          <button
+            className="startRun"
+            onClick={start}
+            ref={button}
+            disabled={pending}
+          >
+            {!game.uploaded && !game.mode && (
+              <span className="jumper" aria-hidden="true">
+                <i />
+                <i />
+              </span>
+            )}
+            <span className="primary">
+              {pending ? (
+                <LoaderCircle className="spin" />
+              ) : (
+                <Play fill="currentColor" />
+              )}
+              {pending ? "Loading game…" : "Play now"}
+            </span>
+          </button>
+        )}
+        {external && (
+          <a
+            className="primary openOffsite"
+            href={external.href}
+            target="_blank"
+            rel="noopener noreferrer nofollow ugc"
+            onClick={() => visit(game)}
+          >
+            Open game <ArrowUpRight />
+          </a>
+        )}
+        {playing && (
+          <Solo
+            game={game}
+            html={file}
+            user={user}
+            refresh={() => {}}
+            signIn={() => {
+              stop();
+              signup();
+            }}
+            autoStart
+          />
+        )}
+        {!playing && !!game.uploaded && (
+          <small className="communityNotice">
+            Community game. Never enter passwords or personal information in the
+            player.
+          </small>
+        )}
+        <div className="gameCaption">
+          <div>
+            <h1 title={game.title}>{game.title}</h1>
+            <span className="maker">@{game.author}</span>
+          </div>
+          {!playing && (
+            <p className={external ? "offsiteHost" : undefined}>
+              {external ? (
+                <>
+                  <b title={host}>{host}</b> Opens in a new tab
+                </>
+              ) : game.id <= worlds.length ? (
+                [
+                  "Tap to jump over the blocks.",
+                  "Drag to dodge the blocks.",
+                  "Drag to catch the gold.",
+                ][game.mode]
+              ) : (
+                game.description
+              )}
+            </p>
+          )}
+          {error && (
+            <span role="alert">
+              <CircleAlert />
+              {error}
+            </span>
+          )}
+        </div>
+        {playing && (
+          <button className="endRun" onClick={stop}>
+            <X />
+            Stop game
+          </button>
+        )}
+      </div>
+      <div className="feedActions">
+        <button
+          className={game.liked ? "active" : ""}
+          aria-label={game.liked ? "Unlike" : "Like"}
+          disabled={busy}
+          onClick={() => like(game)}
+        >
+          <Heart fill={game.liked ? "currentColor" : "none"} />
+          {game.likes || null}
+        </button>
+        <button aria-label="Discussion" onClick={() => details(game, true)}>
+          <MessageCircle />
+          {game.comments || null}
+        </button>
+        <button
+          aria-label="Copy game link"
+          onClick={async () => confirm(await copy(game))}
+        >
+          {copied ? <Check className="active" /> : <Link2 />}
+        </button>
+        <button aria-label="Game details" onClick={() => details(game)}>
+          {game.boards ? <Trophy /> : <Info />}
+        </button>
+        <span className="copyNote" role="status">
+          {copied ? "Link copied" : ""}
+        </span>
+      </div>
+    </>
+  );
+}
+
+export function GameFeed(props: Props) {
+  const { games } = props;
+  const scroller = useRef<HTMLDivElement>(null);
+  const [activeId, select] = useState<number>(
+    () =>
+      games.find((game) => game.id === history.state?.feedGame)?.id ??
+      games[0]?.id,
+  );
+  const current = Math.max(
+    0,
+    games.findIndex((game) => game.id === activeId),
+  );
+  // Snap to the saved game when returning, or when a catalog refresh
+  // inserts a new upload ahead of the current game.
+  const positioned = useRef<{ id: number; index: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const last = positioned.current;
+    if (el && (!last || (last.id === activeId && last.index !== current))) {
+      el.scrollTop = current * el.clientHeight;
+    }
+    positioned.current = { id: activeId, index: current };
+  }, [current, activeId]);
+  const count = games.length;
+  const next = games[(current + 1) % count];
+  function move(by: number) {
+    const target = scroller.current;
+    if (!target || count < 2) return;
+    const n = (current + by + count) % count;
+    const animate =
+      Math.abs(n - current) === 1 &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollTo({
+      top: n * target.clientHeight,
+      behavior: animate ? "smooth" : "instant",
+    });
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        document.querySelector("dialog[open]") ||
+        (e.target instanceof HTMLElement &&
+          e.target.closest("input,textarea,select,[contenteditable]"))
+      )
+        return;
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      if (!e.repeat) move(e.key === "ArrowDown" ? 1 : -1);
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [current, count]);
+  if (!count) return <p>Game unavailable.</p>;
+  return (
+    <section className="feed" aria-label="Discover games">
+      <div
+        ref={scroller}
+        className="reels"
+        tabIndex={0}
+        aria-label="Games"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          if (!el.clientHeight) return;
+          const i = Math.round(el.scrollTop / el.clientHeight);
+          select(games[Math.max(0, Math.min(count - 1, i))].id);
+        }}
+      >
+        {games.map((game, i) => (
+          <div className="reel" key={game.id} inert={i !== current}>
+            {Math.abs(i - current) <= 1 && (
+              <div
+                data-art={game.uploaded || game.customCover ? "cover" : "world"}
+                className={"scene world" + game.world}
+                style={{ backgroundImage: "url(" + coverURL(game) + ")" }}
+              >
+                {i === current && (
+                  <GameStage key={props.user} {...props} game={game} />
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {count > 1 && (
+        <div className="feedSteps">
+          <button aria-label="Previous game" onClick={() => move(-1)}>
+            <ChevronUp />
+          </button>
+          <span className="counter" aria-live="polite">
+            <span className="sr-only">{games[current].title} </span>
+            {current + 1} / {count}
+          </span>
+          <button aria-label="Next game" onClick={() => move(1)}>
+            <ChevronDown />
+          </button>
+        </div>
+      )}
+      {count > 1 && (
+        <button className="upNext" onClick={() => move(1)}>
+          <img src={coverURL(next)} alt="" />
+          <span>
+            <small>
+              {current === count - 1 ? (
+                "Back to the first game"
+              ) : (
+                <>
+                  <span className="swipeHint">Swipe up</span>
+                  <span className="scrollHint">Scroll</span> for the next game
+                </>
+              )}
+            </small>
+            <strong>{next.title}</strong>
+          </span>
+          {current === count - 1 ? <ChevronUp /> : <ChevronDown />}
+        </button>
+      )}
+    </section>
+  );
+}

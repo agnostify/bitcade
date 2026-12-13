@@ -6,7 +6,7 @@ import {
   Plus,
   Search,
   Play,
-  ChevronLeft,
+  LayoutGrid,
   ChevronRight,
   Heart,
   MessageSquare,
@@ -34,11 +34,10 @@ import {
   worlds,
   starters,
   coverURL,
-  isToppleverse,
   gameLabel,
 } from "./games";
 import { arcadeFetch } from "./load.mjs";
-import { UploadInvite } from "./UploadInvite";
+import { GameFeed } from "./GameFeed";
 import { UploadGame } from "./UploadGame";
 import { Arena } from "./Arena";
 import { PlayOptions, Preview } from "./Scoreboards";
@@ -125,7 +124,7 @@ export default function Arcade() {
   const [s, set] = useState(initial),
     [page, go] = useState("Discover"),
     [q, search] = useState(""),
-    [slide, show] = useState(0),
+    [startAt, focusGame] = useState(0),
     [sort, sortBy] = useState(0),
     [auth, sign] = useState(""),
     [busy, wait] = useState(false),
@@ -138,7 +137,6 @@ export default function Arcade() {
     [prompt, idea] = useState(""),
     [notice, tell] = useState(""),
     [method, choose] = useState<"upload" | "link" | "studio">("upload");
-  const [homeFile, setHomeFile] = useState<File>();
   const creation = s.uploads ? method : "studio";
   const [studioFeatures, setStudioFeatures] = useState({
     boards: true,
@@ -151,13 +149,16 @@ export default function Arcade() {
   const [copyLabel, setCopy] = useState("Copy game link");
   const requested = useRef(0);
   const source = useRef("direct");
-  async function copyGame(id: number) {
-    const link = location.origin + "/?src=share#game/" + id;
+  async function copyGame(g: Game) {
+    const link =
+      location.origin + "/?src=share#game/" + g.id + (g.link ? "" : "/play");
     try {
       await navigator.clipboard.writeText(link);
       setCopy("Link copied");
+      return true;
     } catch {
       window.prompt("Copy your game link", link);
+      return false;
     }
   }
   function saveDraft() {
@@ -224,21 +225,25 @@ export default function Arcade() {
   const game = s.games.find(
       (g) => g.id === s.id && g.id === Number(page.split("/")[1]),
     ),
-    newest = s.games.filter((g) => g.id > worlds.length).slice(0, 3),
-    slides = [
-      ...newest,
-      ...s.games
-        .filter((g) => g.id <= worlds.length)
-        .sort((a, b) => a.id - b.id),
-    ],
-    currentSlide = slide < slides.length ? slide : 0,
-    hero = slides[currentSlide];
+    startersFirst = s.games
+      .filter((g) => g.id <= worlds.length)
+      .sort((a, b) => a.id - b.id),
+    first =
+      s.games.find((g) => g.id === startAt) || startersFirst[0] || s.games[0],
+    feed = first
+      ? [
+          first,
+          ...s.games.filter((g) => g.id > worlds.length && g !== first),
+          ...startersFirst.filter((g) => g !== first),
+        ]
+      : [];
+  const discover = page === "Discover" && !q;
   const ranked = [...s.games].sort(
     (a, b) => b.players - a.players || b.likes - a.likes || a.id - b.id,
   );
   const list = (
     sort === 0
-      ? [...ranked.filter((g) => g.id !== hero.id), hero]
+      ? ranked
       : [...s.games].sort((a, b) =>
           sort === 1 ? b.id - a.id : b.likes - a.likes || b.id - a.id,
         )
@@ -270,23 +275,28 @@ export default function Arcade() {
       url.hash = "Jam";
       history.replaceState(null, "", url);
     }
-    source.current =
-      new URLSearchParams(location.search).get("src") || "direct";
     function sync() {
+      source.current =
+        new URLSearchParams(location.search).get("src") || "direct";
       const request = ++requested.current;
       loadingGame(true);
       setCopy("Copy game link");
       const route = location.hash.slice(1) || "Discover";
+      const shared =
+        route.match(/^game\/(\d+)\/play$/) && source.current === "share";
       const method =
-        route === "Create/link"
-          ? "link"
-          : route === "Create/studio"
-            ? "studio"
+        route === "Create/studio"
+          ? "studio"
+          : route === "Create" || route === "Create/link"
+            ? "link"
             : "upload";
-      const path = method === "upload" ? route : "Create";
+      const path = shared
+        ? "Discover"
+        : route.startsWith("Create/")
+          ? "Create"
+          : route;
       go(path);
-      if (path === "Discover") show(0);
-      if (route !== "Create") setHomeFile(undefined);
+      focusGame(shared ? Number(route.split("/")[1]) : 0);
       if (path === "Jam" || path === "Create") choose(method);
       search("");
       play(false);
@@ -304,6 +314,12 @@ export default function Arcade() {
             request === requested.current &&
             (location.hash.slice(1) || "Discover") === route
           ) {
+            if (
+              shared &&
+              !v.games.some((g: Game) => g.id === Number(route.split("/")[1]))
+            ) {
+              go("Unavailable");
+            }
             set(v);
             play(
               launch &&
@@ -328,9 +344,11 @@ export default function Arcade() {
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   useEffect(() => {
+    if (page.endsWith("/discussion") && !loading)
+      document.getElementById("discussion")?.focus();
     if (notice.startsWith("Published") && !loading)
       document.getElementById("publishedGame")?.focus({ preventScroll: true });
-  }, [notice, loading]);
+  }, [notice, loading, page]);
   function open(g: Game, launch = false) {
     location.hash = "game/" + g.id + (launch ? "/play" : "");
   }
@@ -514,7 +532,7 @@ export default function Arcade() {
   );
   return (
     <>
-      <header>
+      <header className={discover ? "feedHeader" : undefined}>
         <nav>
           <a className="brand" href="#Discover" onClick={() => search("")}>
             <Alien />
@@ -528,6 +546,13 @@ export default function Arcade() {
             >
               <Compass />
               Discover
+            </a>
+            <a
+              className={page === "Browse" ? "active browseLink" : "browseLink"}
+              href="#Browse"
+            >
+              <LayoutGrid />
+              Browse
             </a>
             <a
               className={page === "Leaderboard" ? "active" : ""}
@@ -545,18 +570,17 @@ export default function Arcade() {
               value={q}
               placeholder="Search"
               onChange={(e) => {
-                if (page !== "Discover") {
-                  history.pushState(null, "", "#Discover");
-                  go("Discover");
+                if (page !== "Browse") {
+                  history.pushState(null, "", "#Browse");
+                  go("Browse");
                 }
                 search(e.target.value);
               }}
             />
           </label>
           <a className="create" href="#Create">
-            {s.uploads ? <Upload /> : <Plus />}
-            {s.uploads ? "Upload" : "Create"}
-            <span> game</span>
+            <Plus />
+            {s.uploads ? "Add game" : "Create game"}
           </a>
           {s.user ? (
             <a className="primary" href="#Profile">
@@ -574,101 +598,52 @@ export default function Arcade() {
           )}
         </nav>
       </header>
-      <main>
+      <main className={discover ? "feedPage" : undefined}>
         {error &&
           !auth &&
           (!(page === "Create" || page === "Jam") || creation === "studio") && (
             <p role="alert">{error}</p>
           )}
-        {page === "Discover" ? (
+        {discover ? (
+          loading ? (
+            <div className="feedLoading" role="status">
+              Loading game…
+            </div>
+          ) : (
+            <GameFeed
+              games={feed}
+              user={s.user}
+              key={startAt}
+              busy={busy}
+              launch={async (g) => {
+                if (!s.user) return publicGame(g.id);
+                const result = await call(g.id, {
+                  action: "play",
+                  id: g.id,
+                  source: source.current,
+                });
+                if (result.id !== g.id || (g.uploaded && !result.html))
+                  throw Error("Game unavailable. Try the next game.");
+                return result.html || "";
+              }}
+              visit={(g) => {
+                if (s.user) void run("visit", { id: g.id });
+              }}
+              copy={copyGame}
+              like={(g) => {
+                if (member()) void run("like", { id: g.id });
+              }}
+              details={(g, discussion) => {
+                // Back from a discussion should land on the same game.
+                history.replaceState({ ...history.state, feedGame: g.id }, "");
+                location.hash =
+                  "game/" + g.id + (discussion ? "/discussion" : "");
+              }}
+              signup={() => sign("signup")}
+            />
+          )
+        ) : page === "Browse" ? (
           <>
-            {!q && (
-              <div className={s.uploads ? "showcase" : undefined}>
-                <section
-                  className={
-                    "hero" + (hero.id > worlds.length ? " community" : "")
-                  }
-                  style={{ backgroundImage: "url(" + coverURL(hero) + ")" }}
-                  aria-label="Featured games"
-                >
-                  <div className="shade" />
-                  <div className="feature">
-                    <div className="badge" aria-live="polite">
-                      <Star fill="currentColor" />{" "}
-                      <span>
-                        {hero.id > worlds.length
-                          ? "New from @" + hero.author
-                          : "Featured game"}
-                      </span>
-                    </div>
-                    <h1 title={hero.title}>{hero.title}</h1>
-                    <p>
-                      {hero.uploaded && isToppleverse(hero)
-                        ? "Break the bridge under your feet. Race across the rooftops and smash as many toys as you can in 60 seconds."
-                        : hero.description}
-                    </p>
-                    <div className="actions">
-                      <button
-                        className="primary"
-                        onClick={() => {
-                          open(hero, !hero.link);
-                        }}
-                      >
-                        {hero.link ? (
-                          <>
-                            <ArrowUpRight />
-                            View game
-                          </>
-                        ) : (
-                          <>
-                            <Play fill="currentColor" />
-                            Play now
-                          </>
-                        )}
-                      </button>
-                      <button className="secondary" onClick={() => open(hero)}>
-                        <MessageSquare />
-                        Discussion
-                      </button>
-                    </div>
-                  </div>
-                  <div className="slides">
-                    <button
-                      aria-label="Previous game"
-                      onClick={() =>
-                        show((currentSlide + slides.length - 1) % slides.length)
-                      }
-                    >
-                      <ChevronLeft />
-                    </button>
-                    {slides.map((item, i) => (
-                      <button
-                        key={item.id}
-                        onClick={() => show(i)}
-                        className={currentSlide === i ? "dot chosen" : "dot"}
-                        aria-current={currentSlide === i ? "true" : undefined}
-                        aria-label={item.title}
-                      />
-                    ))}
-                    <button
-                      aria-label="Next game"
-                      onClick={() => show((currentSlide + 1) % slides.length)}
-                    >
-                      <ChevronRight />
-                    </button>
-                  </div>
-                </section>
-                {s.uploads && (
-                  <UploadInvite
-                    guest={!s.user}
-                    onFile={(file) => {
-                      setHomeFile(file);
-                      location.hash = "Create";
-                    }}
-                  />
-                )}
-              </div>
-            )}
             {!q && (
               <section className="jam">
                 <div>
@@ -681,7 +656,11 @@ export default function Arcade() {
                 </a>
               </section>
             )}
-            <div className="columns">
+            <div
+              className={
+                "columns" + (ranked.some((g) => g.players) ? "" : " unranked")
+              }
+            >
               <section>
                 <div className="row heading">
                   <h2>
@@ -724,7 +703,7 @@ export default function Arcade() {
                         <small>
                           <Alien />@{g.author}
                         </small>
-                        {stats(g)}
+                        {!!(g.players || g.likes || g.comments) && stats(g)}
                       </div>
                     </button>
                   ))}
@@ -736,7 +715,7 @@ export default function Arcade() {
                   </p>
                 )}
               </section>
-              {board()}
+              {ranked.some((g) => g.players) && board()}
             </div>
           </>
         ) : page === "Leaderboard" ? (
@@ -763,7 +742,7 @@ export default function Arcade() {
               </p>
             )}
             <a className="primary" href="#Create">
-              {s.uploads ? "Upload game" : "Create game"}
+              {s.uploads ? "Add game" : "Create game"}
             </a>{" "}
             <button onClick={() => run("logout")}>Log out</button>
             {s.games
@@ -789,7 +768,7 @@ export default function Arcade() {
                 <strong>Make a game you can play with one key or tap.</strong>
                 {s.uploads && (
                   <p>
-                    The three newest games appear on Discover.{" "}
+                    Your game will appear on Discover.{" "}
                     {!s.user && "Preview before you sign up."}
                   </p>
                 )}
@@ -832,7 +811,7 @@ export default function Arcade() {
                     role="group"
                     aria-label="How to add your game"
                   >
-                    {(["upload", "link", "studio"] as const).map((method) => (
+                    {(["link", "upload", "studio"] as const).map((method) => (
                       <button
                         key={method}
                         aria-pressed={method === creation}
@@ -865,7 +844,6 @@ export default function Arcade() {
                 )}
                 {s.uploads && (
                   <UploadGame
-                    initialFile={homeFile}
                     source={creation}
                     user={s.user}
                     busy={busy}
@@ -1059,7 +1037,7 @@ export default function Arcade() {
               <h2 tabIndex={-1} id="publishedGame">
                 {game.title}
               </h2>
-              <button onClick={() => copyGame(game.id)}>
+              <button onClick={() => copyGame(game)}>
                 <Link2 />
                 {copyLabel}
               </button>
@@ -1142,7 +1120,9 @@ export default function Arcade() {
               )}
             </div>
             <div className="row">
-              <h2>Discussion ({game.comments})</h2>
+              <h2 id="discussion" tabIndex={-1}>
+                Discussion ({game.comments})
+              </h2>
               <button onClick={() => topic(!thread)}>
                 {thread ? (
                   "Cancel"
@@ -1194,12 +1174,14 @@ export default function Arcade() {
         ) : (
           <p>{loading ? "Loading game…" : "Game unavailable."}</p>
         )}
-        <footer>
-          <CodeXml />
-          <a href="https://github.com/agnostify/bitcade">
-            Bitcade · Free & open source · MIT
-          </a>
-        </footer>
+        {!discover && (
+          <footer>
+            <CodeXml />
+            <a href="https://github.com/agnostify/bitcade">
+              Bitcade · Free & open source · MIT
+            </a>
+          </footer>
+        )}
       </main>
       <dialog ref={dialog} onCancel={() => sign("")}>
         <div className="row">

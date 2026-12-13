@@ -15,6 +15,7 @@ export function Player({
   speed,
   html,
   onScore,
+  autoStart,
   seed,
 }: {
   world: number;
@@ -23,6 +24,7 @@ export function Player({
   html?: string;
   onScore?: (points: number) => void;
   seed?: number;
+  autoStart?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -79,8 +81,13 @@ export function Player({
       started = true;
       if (!mode && y === 135) v = -215;
     }
+    if (autoStart) {
+      c.focus({ preventScroll: true });
+      start();
+    }
     function key(e: KeyboardEvent) {
       if (
+        document.querySelector("dialog[open]") ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLSelectElement ||
@@ -100,11 +107,16 @@ export function Player({
       const b = c!.getBoundingClientRect();
       target = ((e.clientX - b.left) * 320) / b.width;
     }
-    c.onpointerdown = (e) => {
+    // Let the browser cancel a tap when the finger is swiping the feed.
+    // Drag-to-steer games still handle the whole gesture on their canvas.
+    const swipe = autoStart && mode === 0;
+    const press = (e: PointerEvent) => {
       c.focus({ preventScroll: true });
       move(e);
       start();
     };
+    if (swipe) c.onpointerup = press;
+    else c.onpointerdown = press;
     c.onpointermove = move;
     window.addEventListener("keydown", key);
     window.addEventListener("keyup", up);
@@ -114,6 +126,18 @@ export function Player({
       keys.clear();
     }
     document.addEventListener("visibilitychange", resetClock);
+    // Keep the same physics and hitboxes in portrait. The additional sky
+    // just extends the view above the runner, or the path of falling blocks.
+    let height = 180;
+    const resize = new ResizeObserver(([entry]) => {
+      const { width: w, height: h } = entry.contentRect;
+      if (!w || !h) return;
+      height = Math.max(180, Math.round((320 * h) / w));
+      c.width = 640;
+      c.height = 2 * height;
+      a.setTransform(2, 0, 0, 2, 0, 0);
+    });
+    if (autoStart) resize.observe(c);
     function draw(t: number) {
       // Simulate the same movement at low and high refresh rates. Bound
       // catch-up after a slow frame, and keep collision steps small.
@@ -121,7 +145,7 @@ export function Player({
       if (!document.hidden)
         elapsed += Math.min(1, Math.max(0, (t - last) / 1000));
       last = t;
-      a.clearRect(0, 0, 320, 180);
+      a.clearRect(0, 0, 320, height);
       const before = score;
       while (elapsed >= dt) {
         elapsed -= dt;
@@ -159,21 +183,32 @@ export function Player({
         objects = objects.filter((o) => o.x >= 0 && o.y <= 185);
       }
       if (score !== before) report.current?.(score);
+      const ground = height - 37;
+      const project = (pos: number) =>
+        mode ? (pos * (ground - 8)) / 135 : pos + height - 180;
       a.fillStyle = "#110f20";
-      a.fillRect(0, 143, 320, 37);
+      a.fillRect(0, ground, 320, 37);
+      a.fillStyle = "#695595";
+      a.fillRect(0, ground, 320, 2);
       for (const o of objects) {
+        const oy = project(o.y);
         a.fillStyle = "#150d2d";
-        a.fillRect(o.x - 7, o.y - 7, 14, 14);
+        a.fillRect(o.x - 7, oy - 7, 14, 14);
         a.fillStyle = mode === 2 ? "#ffdf36" : "#ff3858";
-        a.fillRect(o.x - 5, o.y - 5, 10, 10);
+        a.fillRect(o.x - 5, oy - 5, 10, 10);
+        a.fillStyle = "#fffc";
+        a.fillRect(o.x - 4, oy - 4, 8, 2);
       }
+      const py = project(y);
       a.fillStyle = "#111121";
-      a.fillRect(x - 9, y - 9, 18, 18);
+      a.fillRect(x - 9, py - 9, 18, 18);
       a.fillStyle = "#bbff4b";
-      a.fillRect(x - 7, y - 7, 14, 14);
+      a.fillRect(x - 7, py - 7, 14, 14);
+      a.fillStyle = "#efffba";
+      a.fillRect(x - 7, py - 7, 14, 2);
       a.fillStyle = "black";
-      a.fillRect(x - 4, y - 3, 3, 4);
-      a.fillRect(x + 2, y - 3, 3, 4);
+      a.fillRect(x - 4, py - 3, 3, 4);
+      a.fillRect(x + 2, py - 3, 3, 4);
       a.font = "bold 10px monospace";
       a.textAlign = "center";
       a.fillStyle = "white";
@@ -186,29 +221,31 @@ export function Player({
           " • " +
           score,
         160,
-        165,
+        height - 15,
       );
       if (!started || over) {
         a.fillStyle = "#100e20db";
-        a.fillRect(0, 57, 320, 39);
+        a.fillRect(0, height / 2 - 33, 320, 39);
         a.fillStyle = "white";
         a.font = "bold 14px monospace";
         a.fillText(
           over ? "Score " + score + " • Tap to retry" : "Tap to start",
           160,
-          81,
+          height / 2 - 9,
         );
       }
       frame = requestAnimationFrame(draw);
     }
     frame = requestAnimationFrame(draw);
     return () => {
+      resize.disconnect();
+      c.onpointerdown = c.onpointerup = c.onpointermove = null;
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", resetClock);
       window.removeEventListener("keydown", key);
       window.removeEventListener("keyup", up);
     };
-  }, [world, mode, speed, html, seed]);
+  }, [world, mode, speed, html, seed, autoStart]);
   if (html && process.env.NEXT_PUBLIC_PLAYER_ORIGIN) {
     return (
       <iframe
@@ -246,7 +283,10 @@ export function Player({
       tabIndex={0}
       width={320}
       height={180}
-      style={{ backgroundImage: "url(/" + world + ".png)" }}
+      style={{
+        backgroundImage: "url(/" + world + ".png)",
+        touchAction: autoStart && !mode ? "pan-y pinch-zoom" : undefined,
+      }}
     />
   );
 }

@@ -136,6 +136,7 @@ try {
       });
   }
   const b = await account("player");
+  await b.getByRole("link", { name: "Browse", exact: true }).click();
   await b.getByRole("button", { name: "Newest", exact: true }).click();
   await b.locator(".card").first().click();
   await b.getByText("Play now").click();

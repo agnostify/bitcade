@@ -49,7 +49,6 @@ export function Cartridge() {
 }
 
 type Props = {
-  initialFile?: File;
   source: "upload" | "link" | "studio";
   user: string;
   busy: boolean;
@@ -59,7 +58,6 @@ type Props = {
 };
 
 export function UploadGame({
-  initialFile,
   source,
   user,
   busy,
@@ -80,18 +78,27 @@ export function UploadGame({
     [coverError, setCoverError] = useState("");
   const [dragging, drag] = useState(false),
     [preview, show] = useState(false);
-  const [details, edit] = useState({
+  const [fileDetails, editFile] = useState({
     title: "",
     description: "",
     cover: "",
     world: 1,
   });
+  const [linkDetails, editLink] = useState({
+    title: "",
+    description: "",
+    cover: "",
+    world: 1,
+  });
+  const details = linked ? linkDetails : fileDetails;
+  const edit = linked ? editLink : editFile;
   const [options, change] = useState({ boards: false, duels: false });
   const link = gameLink(url);
   const ready = linked ? !!link : !!game && !reading;
   const { title, description, world, cover } = details;
   const locked = busy || reading || coverBusy;
   const sourceTitle = useRef("");
+  const suggested = useRef("");
   const loaded = useRef<HTMLDivElement>(null);
   useEffect(() => {
     show(false);
@@ -99,15 +106,31 @@ export function UploadGame({
   useEffect(() => {
     if (game && loaded.current) loaded.current.focus({ preventScroll: true });
   }, [game]);
-  // Only consume the homepage selection on entry. Changing tabs, signing
-  // in or replacing the file must never load the old selection again.
-  const opened = useRef<File | undefined>(undefined);
-  useEffect(() => {
-    if (initialFile && opened.current !== initialFile) {
-      opened.current = initialFile;
-      void receive(initialFile);
+  function updateUrl(value: string) {
+    setUrl(value);
+    touch(false);
+    clearError();
+    const safe = gameLink(value);
+    if (!safe) return;
+    const destination = new URL(safe);
+    const path = destination.pathname.split("/").filter(Boolean).pop();
+    const host = destination.hostname.replace(/^www\./, "").split(".")[0];
+    const slug =
+      path &&
+      /^[a-z0-9_-]+$/i.test(path) &&
+      !/^(index|game|play|app|\d+)$/i.test(path)
+        ? path
+        : host;
+    const title = slug
+      .replace(/[-_]+/g, " ")
+      .trim()
+      .replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
+      .slice(0, 40);
+    if (!linkDetails.title || linkDetails.title === suggested.current) {
+      editLink({ ...linkDetails, title });
     }
-  }, [initialFile]);
+    suggested.current = title;
+  }
   async function receive(file: File) {
     const key = ++fileVersion.current;
     show(false);
@@ -123,7 +146,7 @@ export function UploadGame({
       setGame(incoming);
       const oldTitle = sourceTitle.current;
       sourceTitle.current = incoming.title;
-      edit((prev) => ({
+      editFile((prev) => ({
         ...prev,
         title:
           !prev.title || prev.title === oldTitle ? incoming.title : prev.title,
@@ -171,6 +194,7 @@ export function UploadGame({
           <label>
             Game or store page
             <input
+              autoFocus
               type="url"
               inputMode="url"
               autoComplete="off"
@@ -180,19 +204,15 @@ export function UploadGame({
               value={url}
               maxLength={2048}
               disabled={busy}
-              onChange={(e) => {
-                setUrl(e.target.value);
-                touch(false);
-                clearError();
-              }}
+              onChange={(e) => updateUrl(e.target.value)}
               onBlur={() => touch(true)}
               aria-invalid={!!url && touched && !link}
               aria-describedby="urlHint"
             />
           </label>
           <p id="urlHint" className="helper">
-            Share a game from any platform. Players open it in a new tab. Linked
-            games have no Bitcade scores or duels.
+            Players open your link in a new tab. Linked games don’t have Bitcade
+            scores or duels.
           </p>
           {url && !link && (touched || !url.startsWith("https://")) && (
             <p role="alert">Paste a full link starting with https://</p>
@@ -204,7 +224,7 @@ export function UploadGame({
               rel="noopener noreferrer"
               className="destination"
             >
-              Check link on {new URL(link).host} <ArrowUpRight />
+              Preview on {new URL(link).host} <ArrowUpRight />
             </a>
           )}
         </div>
@@ -372,6 +392,12 @@ export function UploadGame({
                 <div className="info">
                   <strong>{title.trim() || "Your game"}</strong>
                   <small>@{user || "you"}</small>
+                  {linked && link && (
+                    <small className="hostPreview">
+                      <ArrowUpRight />
+                      {new URL(link).host}
+                    </small>
+                  )}
                 </div>
               </div>
               <div className="imageTools">
