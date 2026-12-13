@@ -115,7 +115,34 @@ try {
   await codeField.waitFor();
   const code = () => delivered.at(-1).text.match(/\b\d{8}\b/)[0];
   assert.equal(delivered.length, 1);
-  assert.equal(delivered[0].subject, "Verify your Bitcade email");
+  const verification = delivered[0];
+  assert.equal(typeof verification.html, "string");
+  assert.equal(verification.subject, "Your Bitcade verification code");
+  const links = ["https://agnostify.com/", "https://agnostify.com/newsletter"];
+  assert.ok(verification.text.split("\n").includes(code()));
+  for (const link of links)
+    assert.ok(verification.text.split("\n").includes(link));
+  for (const body of [verification.text, verification.html]) {
+    assert.match(body, /@tester/);
+    assert.match(body, /10 minutes/);
+    assert.ok(!body.includes(email));
+  }
+  const message = await browser.newPage({
+    viewport: { width: 320, height: 600 },
+  });
+  await message.route("**/*", (route) => route.abort());
+  await message.setContent(verification.html);
+  await expect(message.getByText(code(), { exact: true })).toBeVisible();
+  assert.deepEqual(
+    await message
+      .locator("a")
+      .evaluateAll((items) => items.map((item) => item.href)),
+    links,
+  );
+  assert.ok(
+    await message.evaluate(() => document.body.scrollWidth <= innerWidth),
+  );
+  await message.close();
   await codeField.fill("00000000");
   await form.locator(".primary").click();
   await expect(form.getByRole("alert")).toContainText("Invalid");
@@ -143,6 +170,8 @@ try {
   await login.getByLabel("Eight-digit code").waitFor();
   assert.equal(delivered.length, 2);
   assert.equal(delivered.at(-1).subject, "Reset your Bitcade password");
+  assert.equal(delivered.at(-1).html, undefined);
+  assert.doesNotMatch(delivered.at(-1).text, /agnostify|newsletter/i);
   await login.getByRole("button", { name: "Close" }).click();
   await other.locator("nav .login").click();
   await login.getByText("Forgot password?").click();

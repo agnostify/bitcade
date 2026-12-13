@@ -1,6 +1,7 @@
 import { createHash, randomInt, randomBytes, scrypt } from "node:crypto";
 import { promisify } from "node:util";
 import { first, query, finishReset } from "./storage";
+import { verificationEmail } from "./verificationEmail";
 
 const test = !process.env.VERCEL && process.env.BITCADE_TEST_MAIL === "1";
 export const mailEnabled =
@@ -77,16 +78,12 @@ export async function requestCode(
       reset ? 80 : 70,
     );
     if (!allowed.changes) throw Error();
-    const subject = reset
-      ? "Reset your Bitcade password"
-      : "Verify your Bitcade email";
-    const text =
-      "Your Bitcade code is " +
-      code +
-      ". Enter it in Bitcade within 10 minutes to " +
-      (reset ? "reset the password for @" : "verify your email for @") +
-      name +
-      ". If you didn’t request this, ignore this message.";
+    const message = reset
+      ? {
+          subject: "Reset your Bitcade password",
+          text: `Your Bitcade code is ${code}. Enter it in Bitcade within 10 minutes to reset the password for @${name}. If you didn’t request this, ignore this message.`,
+        }
+      : verificationEmail(name, code);
     const response = await fetch(
       test ? "http://127.0.0.1:3241/mail" : "https://api.resend.com/emails",
       {
@@ -102,8 +99,7 @@ export async function requestCode(
         body: JSON.stringify({
           from: "Bitcade <bitcade@agnostify.com>",
           to: [email],
-          subject,
-          text,
+          ...message,
         }),
       },
     );
