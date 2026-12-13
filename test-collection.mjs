@@ -212,6 +212,9 @@ try {
   for (const [width, height] of [
     [390, 844],
     [320, 568],
+    [568, 320],
+    [667, 375],
+    [844, 390],
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height });
@@ -228,6 +231,15 @@ try {
       ];
     });
     assert.deepEqual(size, [0, 0, false], width + "px feed");
+    await expect(button("Like")).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator("footer .newsletter")).toBeInViewport({
+      ratio: 0.99,
+    });
+    if (height <= 420) {
+      const next = await page.locator(".upNext").boundingBox();
+      const footer = await page.locator("footer").boundingBox();
+      assert.ok(next.x + next.width <= footer.x, "Next overlaps footer");
+    }
     await page.screenshot({ path: dir + "/discover" + width + ".png" });
   }
   for (const [name, path] of [

@@ -1068,3 +1068,34 @@ body:has(.feedPage) {
     margin-bottom: calc(18vh + 40px);
   }
 }
+
+/* On short phones, share the bottom row with Next so the action rail fits. */
+@media (min-width: 540px) and (max-height: 420px) {
+  .feed {
+    grid-template-rows: minmax(0, 1fr) 48px;
+  }
+  .feedPage footer {
+    position: relative;
+    align-self: flex-end;
+    margin: -46px var(--gutter) 2px 0;
+    column-gap: 16px;
+    font-size: 13px;
+  }
+  .upNext {
+    justify-self: start;
+    margin-left: 16px;
+    max-width: calc(100% - 336px);
+  }
+  .upNext small {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .feedActions {
+    bottom: 0;
+    gap: 0;
+  }
+  .feedActions button {
+    height: 44px;
+  }
+}
