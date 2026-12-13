@@ -1316,14 +1316,28 @@ export default function Arcade() {
         ) : (
           <p>{loading ? "Loading game…" : "Game unavailable."}</p>
         )}
-        {!discover && (
-          <footer>
-            <CodeXml />
+        <footer>
+          <a
+            href="https://agnostify.com/?utm_source=slopcade&utm_medium=referral"
+            target="_blank"
+            rel="noopener"
+          >
+            Made by Agnostify
+          </a>
+          <a
+            className="newsletter"
+            href="https://agnostify.com/newsletter?utm_source=slopcade&utm_medium=referral"
+            target="_blank"
+            rel="noopener"
+          >
+            Join our newsletter <ArrowUpRight aria-hidden />
+          </a>
+          {!discover && (
             <a href="https://github.com/agnostify/bitcade">
-              Slopcade · Free & open source · MIT
+              <CodeXml /> Slopcade · Free & open source · MIT
             </a>
-          </footer>
-        )}
+          )}
+        </footer>
       </main>
       <dialog
         aria-labelledby="account-title"

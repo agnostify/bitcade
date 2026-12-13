@@ -115,7 +115,7 @@ try {
     await p.goto("about:blank");
     await p.goto(root + "/#Discover");
     await expect(headline).toHaveText("Skybound");
-    await expect(p.locator(".maker")).toHaveText("Slopcade");
+    await expect(p.locator(".reel:not([inert]) .maker")).toHaveText("Slopcade");
   };
   const next = async (name) => {
     await button("Next game").click();
@@ -226,7 +226,9 @@ try {
   await p.keyboard.press("ArrowDown");
   await expect(headline).toHaveText("Toppleverse");
   await expect(p.locator("canvas,iframe")).toHaveCount(0);
-  await expect(p.locator(".maker")).toContainText("@toppleverse");
+  await expect(p.locator(".reel:not([inert]) .maker")).toContainText(
+    "@toppleverse",
+  );
   await expect(p.locator(".reel:not([inert]) .scene")).toHaveCSS(
     "background-image",
     /toppleverse\.webp/,
@@ -413,7 +415,9 @@ try {
   await button("Copy game link").waitFor();
   await home();
   await next("Jump Fest");
-  await expect(p.locator(".maker")).toContainText("@gamefan");
+  await expect(p.locator(".reel:not([inert]) .maker")).toContainText(
+    "@gamefan",
+  );
   const players = async () => (await catalog()).find((g) => g.id === 9).players;
   assert.equal(await players(), 0);
   await button("Play now").click();
@@ -544,7 +548,7 @@ try {
   });
   await phone.getByRole("button", { name: "Next game", exact: true }).tap();
   await expect(phone.locator(".feed h1")).toHaveText("Storm Passage");
-  await expect(phone.locator(".offsiteHost")).toContainText(
+  await expect(phone.locator(".reel:not([inert]) .offsiteHost")).toContainText(
     "storm-passage.pages.dev",
   );
   await expect(phone.locator("iframe,canvas")).toHaveCount(0);
