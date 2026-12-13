@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { hasScoring } from "./competition";
+import { DeviceChoice } from "./DeviceSupport";
 import { CategoryField } from "./Categories";
 import type { Category } from "./collection";
 import { gameLink } from "./listing";
@@ -82,6 +83,7 @@ export function UploadGame({
     description: "",
     cover: "",
     world: 1,
+    mobile: false,
     category: "" as Category | "",
   });
   const [linkDetails, editLink] = useState({
@@ -89,6 +91,7 @@ export function UploadGame({
     description: "",
     cover: "",
     world: 1,
+    mobile: false,
     category: "" as Category | "",
   });
   const details = linked ? linkDetails : fileDetails;
@@ -112,6 +115,7 @@ export function UploadGame({
     touch(false);
     clearError();
     const safe = gameLink(value);
+    if (safe !== link) editLink((prev) => ({ ...prev, mobile: false }));
     if (!safe) return;
     const destination = new URL(safe);
     const path = destination.pathname.split("/").filter(Boolean).pop();
@@ -128,7 +132,7 @@ export function UploadGame({
       .replace(/\b[a-z]/g, (letter) => letter.toUpperCase())
       .slice(0, 40);
     if (!linkDetails.title || linkDetails.title === suggested.current) {
-      editLink({ ...linkDetails, title });
+      editLink((prev) => ({ ...prev, title }));
     }
     suggested.current = title;
   }
@@ -149,6 +153,7 @@ export function UploadGame({
       sourceTitle.current = incoming.title;
       editFile((prev) => ({
         ...prev,
+        mobile: false,
         title:
           !prev.title || prev.title === oldTitle ? incoming.title : prev.title,
       }));
@@ -464,6 +469,11 @@ export function UploadGame({
               <PlayOptions upload options={options} onChange={change} />
             </details>
           )}
+          <DeviceChoice
+            mobile={details.mobile}
+            busy={locked}
+            change={(mobile) => edit({ ...details, mobile })}
+          />
           <div className="publishRow">
             <p className="helper">
               Only share work you can publish. Your handle and anything you add

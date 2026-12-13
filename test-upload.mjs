@@ -221,6 +221,24 @@ try {
       ' 2x">',
   );
   await expect(title).toHaveValue("Responsive");
+  const both = p.getByRole("radio", { name: "Desktop and mobile" });
+  const desktop = p.getByRole("radio", { name: "Desktop only" });
+  await both.check();
+  await sendFile(
+    "replacement.html",
+    "<title>Replacement</title><button>Play</button>",
+  );
+  await expect(title).toHaveValue("Replacement");
+  await expect(desktop).toBeChecked();
+  await sendFile(
+    "responsive.html",
+    '<title>Responsive</title><img srcset="' +
+      embedded +
+      ", " +
+      embedded +
+      ' 2x">',
+  );
+  await expect(title).toHaveValue("Responsive");
   await button("Preview").click();
   await expect
     .poll(() =>
@@ -349,6 +367,30 @@ try {
   assert(
     Buffer.byteLength(packed) > 500000 && Buffer.byteLength(packed) < 700000,
   );
+  assert.equal(item.mobile, 0);
+  for (const hash of ["Discover/" + id, "game/" + id + "/play"]) {
+    await p.goto(origin + "/#" + hash);
+    await expect(p.locator("#publishedGame")).toHaveText("Tap Toy");
+    await expect(p.locator(".deviceSummary .deviceLabel")).toContainText(
+      "Desktop only",
+    );
+    await expect(p.locator("iframe,.feed")).toHaveCount(0);
+    assert.equal((await state()).games.find((g) => g.id === id).players, 0);
+  }
+  await button("Change devices").click();
+  await both.check();
+  await button("Cancel").click();
+  await expect(p.locator(".deviceSummary .deviceLabel")).toContainText(
+    "Desktop only",
+  );
+  await button("Change devices").click();
+  await both.check();
+  await button("Save changes").click();
+  await expect(p.getByText("Device support updated.")).toBeVisible();
+  await expect(p.locator(".deviceSummary .deviceLabel")).toContainText(
+    "Desktop and mobile",
+  );
+  assert.equal((await state()).games.find((g) => g.id === id).mobile, 1);
   assert.equal(item.customCover, 1);
   assert.equal(item.boards, 1);
   assert.equal(item.cover, undefined);
@@ -371,6 +413,12 @@ try {
   await link.fill("invalid");
   await expect(alert).toContainText("https://");
   await link.fill("https://example.org/play?g=3");
+  await expect(p.locator(".challenge")).toContainText(
+    "find your game in Browse",
+  );
+  await expect(p.locator(".deviceHint")).toContainText(
+    "won’t appear in Discover (For You)",
+  );
   await title.fill("Another planet");
   await controls.fill("A puzzle game on desktop.");
   await fit();
@@ -381,6 +429,13 @@ try {
   const other = Number(new URL(p.url()).hash.split("/")[1]);
   const published = (await state()).games.find((g) => g.id === other);
   assert.equal(published.jam, 1);
+  assert.equal(published.mobile, 0);
+  const enable = { action: "devices", id: other, mobile: true };
+  await post(enable);
+  assert.equal((await state()).games.find((g) => g.id === other).mobile, 1);
+  await post({ ...enable, mobile: false, boards: true, duels: true });
+  const updated = (await state()).games.find((g) => g.id === other);
+  assert.equal(updated.mobile + updated.duels + updated.boards, 0);
   assert.equal(published.link, "https://example.org/play?g=3");
   assert.equal(published.duels + published.boards, 0);
   await p.goto(origin + "/#game/" + other + "/play", {
@@ -431,6 +486,7 @@ try {
     await post({ ...details, link: "https://example.org/", cover: "bad" }, 400);
   }
   await sql("INSERT INTO hidden VALUES(" + id + ",0)");
+  await post({ action: "devices", id, mobile: false }, 404);
   assert.equal((await fetch(local + "/api/cover?id=" + id)).status, 404);
   assert.equal((await state()).games.length, 7);
   assert.deepEqual(errors, []);

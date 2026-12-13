@@ -62,6 +62,13 @@ try {
   db.exec(
     "INSERT INTO game_options VALUES(8,1,1); INSERT INTO likes VALUES(8,'fan'); INSERT INTO scores VALUES(8,'fan',57,1,57);",
   );
+  const legacyCatalog = await catalog();
+  assert.deepEqual(
+    legacyCatalog.filter((g) => !g.mobile).map((g) => g.id),
+    [8, 7],
+  );
+  // Simulate the two publishers confirming these test files support touch.
+  db.exec("INSERT INTO game_devices VALUES(7,1),(8,1)");
   const expected = previous ? release : plain;
   assert.equal(sha(await file(8)), sha(expected));
   assert.equal(sha(await file(7)), sha(previous || plain));
@@ -353,13 +360,25 @@ try {
   await url.fill("https://storm-passage.pages.dev/");
   const title = p.getByLabel("Game title", { exact: true });
   await expect(title).toHaveValue("Storm Passage");
+  const both = p.getByRole("radio", { name: "Desktop and mobile" });
+  const desktop = p.getByRole("radio", { name: "Desktop only" });
+  await expect(desktop).toBeChecked();
+  await expect(p.locator(".deviceHint")).toContainText(
+    "won’t appear in Discover (For You)",
+  );
+  await both.check();
+  await url.fill("https://storm-passage.pages.dev");
+  await expect(both).toBeChecked();
   await title.fill("Across the ocean");
   await url.fill("https://example.org/a-game");
+  await expect(desktop).toBeChecked();
+  await both.check();
   await expect(title).toHaveValue("Across the ocean");
   await expect(p.locator(".hostPreview")).toContainText("example.org");
   await button("Studio").click();
   await p.locator(".studio").waitFor();
   await button("Link").click();
+  await expect(both).toBeChecked();
   await expect(title).toHaveValue("Across the ocean");
   await p.getByRole("link", { name: "Browse" }).click();
   await p.getByText("Enter the jam", { exact: true }).click();
@@ -403,6 +422,13 @@ try {
   await expect(p.getByLabel("Game title", { exact: true })).toHaveValue(
     "Jump Fest",
   );
+  await expect(desktop).toBeChecked();
+  await both.check();
+  await button("Link").click();
+  await url.fill("https://example.org/");
+  await expect(desktop).toBeChecked();
+  await button("Upload").click();
+  await expect(both).toBeChecked();
   await p.getByLabel("Description and controls").fill("Tap once.");
   assert.equal((await catalog()).length, 8);
   await button("Sign up to publish").click();
@@ -410,6 +436,7 @@ try {
   await dialog.getByLabel("Handle").fill("gamefan");
   await dialog.getByLabel("Password").fill(randomUUID());
   await dialog.getByText("Create account").click();
+  await expect(both).toBeChecked();
   await button("Publish game").click();
   await p.waitForURL("**/#game/9");
   await button("Copy game link").waitFor();
@@ -439,6 +466,7 @@ try {
   await expect(button("Unlike")).toBeVisible();
   await expect(headline).toHaveText("Jump Fest");
   add.run(10, "A".repeat(40), "B".repeat(200), "longcreatorname", plain);
+  db.exec("INSERT INTO game_devices VALUES(10,1)");
   await home();
   await next("A".repeat(40));
   await p.setViewportSize({ width: 320, height: 730 });
@@ -517,6 +545,7 @@ try {
   await phone.getByLabel("Game or store page").fill(storm);
   await phone.getByLabel("Description and controls").fill("Steer the boat.");
   await phone.getByLabel("Category (optional)").selectOption("immersive");
+  await phone.getByText("Desktop and mobile", { exact: true }).tap();
   await phone.getByText("Sign up to publish").click();
   await phone.locator("dialog").getByLabel("Handle").fill("sailor");
   await phone.locator("dialog").getByLabel("Password").fill(randomUUID());
@@ -528,6 +557,9 @@ try {
   await expect(phone.getByLabel("Category (optional)")).toHaveValue(
     "immersive",
   );
+  await expect(
+    phone.getByRole("radio", { name: "Desktop and mobile" }),
+  ).toBeChecked();
   await phone.getByText("Publish game", { exact: true }).click();
   await expect(phone.locator("#publishedGame")).toHaveText("Storm Passage");
   const listingId = Number(new URL(phone.url()).hash.split("/")[1]);
@@ -578,6 +610,10 @@ try {
   db.exec(
     "INSERT OR REPLACE INTO releases VALUES(7,0,'jam-upload'),(99,0,'jam-upload')",
   );
+  db.exec("DELETE FROM game_devices WHERE game=7");
+  const jamCatalog = await catalog();
+  assert.equal(jamCatalog.find((g) => g.id === 7).mobile, 1);
+  assert.equal(jamCatalog.find((g) => g.id === 99).mobile, 0);
   const credits = await b.newPage();
   await credits.goto(root + "/#Browse", { waitUntil: "networkidle" });
   const search = credits.getByLabel("Search games");
@@ -592,6 +628,7 @@ try {
   await search.fill("bitcade");
   await expect(cards.getByText("Skybound", { exact: true })).toBeVisible();
   db.exec("DELETE FROM releases WHERE game=7");
+  assert.equal((await catalog()).find((g) => g.id === 7).mobile, 0);
   await credits.reload({ waitUntil: "networkidle" });
   await search.fill("bitcade_jam");
   await expect(cards).toHaveCount(2);
