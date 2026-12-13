@@ -19,17 +19,19 @@ Open http://127.0.0.1:3218 and choose Sign up. Accounts use a handle and passwor
 
 ## Make a game
 
-Choose Upload game, then Studio. Studio lets you pick one of six worlds, jump, dodge or catch mechanics and five starting speeds. Try Preview before publishing. To enable AI in Studio, run Ollama on the same machine and set BITCADE_MODEL to an installed model name before starting the app. The local model translates the prompt into editable settings, title and instructions. It does not write or execute arbitrary code. Without a model the manual editor still works.
+Choose Add game, then Studio. Studio lets you pick one of six worlds, jump, dodge or catch mechanics and five starting speeds. Try Preview before publishing. To enable AI in Studio, run Ollama on the same machine and set BITCADE_MODEL to an installed model name before starting the app. The local model translates the prompt into editable settings, title and instructions. It does not write or execute arbitrary code. Without a model the manual editor still works.
 
 ## Upload a game or share a link
 
-Choose Upload and drop in a self-contained HTML file or a ZIP. The ZIP needs one index.html, either at the top level or inside a folder. Include the scripts, styles, images, fonts and sounds it references directly. Canvas games can load bundled sprites and sounds with relative image or audio paths. Bitcade packs these files into one HTML page in your browser. The archive, extracted contents and finished page must each fit in 1 MB (1,000,000 bytes). A ZIP can have up to 128 entries.
+Choose Add game and paste an HTTPS game or store link. Check the destination and edit the suggested title. Add a description and choose Publish game when ready.
 
-Choose Preview to play before publishing. Games run in an isolated frame with restricted network and storage access. Use Link for larger exports, WebAssembly, ZIPs that use fetch, XMLHttpRequest or dynamic imports, or games on a store. Paste an HTTPS game or store page. Players see the destination first and choose whether to open it in another tab. Bitcade scores and duels work only inside the arcade.
+For a file, choose Upload and drop in a self-contained HTML file or a ZIP. The ZIP needs one index.html, either at the top level or inside a folder. Include the scripts, styles, images, fonts and sounds it references directly. Canvas games can load bundled sprites and sounds with relative image or audio paths. Bitcade packs these files into one HTML page in your browser. The archive, extracted contents and finished page must each fit in 1 MB (1,000,000 bytes). A ZIP can have up to 128 entries.
+
+Choose Preview to play before publishing. Games run in an isolated frame with restricted network and storage access. Use Link for larger exports, WebAssembly, ZIPs that use fetch, XMLHttpRequest or dynamic imports, or games on a store. Players see the destination first and choose whether to open it in another tab. Bitcade scores and duels work only inside the arcade.
 
 You can add a JPG, PNG or WebP cover up to 10 MB or shuffle the supplied artwork. The preview shows the center crop. The cover appears in the arcade. It leaves the uploaded game unchanged. Only share work that you have the right to publish.
 
-The leaderboard counts distinct signed-in accounts that launched each game over the past seven days. For external games it counts signed-in visitors who open the link. Guests can play. Ties use likes, then the oldest game. The Discover carousel features the six built-in games. Newest includes every published game.
+The leaderboard counts distinct signed-in accounts that launched each game over the past seven days. For external games it counts signed-in visitors who open the link. Guests can play. Ties use likes, then the oldest game. On Discover, swipe up, scroll or use the arrow buttons to switch games. Play now starts the selected game. Swiping past a game does not count as a play. Copy game link opens that game for the next player to start when ready. Browse has search, the jam and the full catalog.
 
 ## Play a friend
 
@@ -57,6 +59,8 @@ npm run build
 npx playwright install chromium
 npm test
 ```
+
+Run `node test-discovery.mjs` after building to check the feed, game sharing and creator flow against a temporary local database.
 
 After building, run `node test-upload.mjs` for ZIP, cover, link and publish tests on SQLite. To exercise PostgreSQL and the isolated player locally, rebuild with `NEXT_PUBLIC_PLAYER_ORIGIN=https://bitcade-cartridge.vercel.app` and run `node test-upload.mjs --postgres`. It routes the two hostnames to local files and an isolated test server. This run needs Docker with the local `postgres:16-alpine` image and does not pull an image. Rebuild without that setting for the regular local tests.
 

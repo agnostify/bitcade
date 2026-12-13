@@ -97,7 +97,8 @@ try {
     previous ? "with previous Sprint" : "with stand-in",
   );
   b = await chromium.launch({ channel: "chromium", args: ["--enable-gpu"] });
-  const p = await b.newPage();
+  const memberContext = await b.newContext();
+  const p = await memberContext.newPage();
   const errors = [];
   await p.addInitScript(() =>
     window.addEventListener("message", (e) => {
@@ -107,19 +108,86 @@ try {
   p.on("pageerror", (e) => errors.push(e.message));
   p.setDefaultTimeout(12000);
   const button = (name) => p.getByRole("button", { name, exact: true });
+  const headline = p.locator(".feed h1");
   const home = async () => {
+    // Playing in the feed no longer navigates away from #Discover.
+    await p.goto("about:blank");
     await p.goto(root + "/#Discover");
-    await p.locator(".invite").waitFor();
+    await expect(headline).toHaveText("Skybound");
   };
-  await home();
-  const headline = p.locator(".hero h1");
-  await expect(headline).toHaveText("Toppleverse");
-  await expect(p.locator(".hero .badge")).toContainText("@toppleverse");
-  await expect(p.locator(".hero")).toHaveCSS(
-    "background-image",
-    /toppleverse\.webp/,
+  const next = async (name) => {
+    await button("Next game").click();
+    await expect(headline).toHaveText(name);
+    await expect
+      .poll(() =>
+        p
+          .locator(".reels")
+          .evaluate((el) =>
+            Math.abs(
+              el.scrollTop / el.clientHeight -
+                Math.round(el.scrollTop / el.clientHeight),
+            ),
+          ),
+      )
+      .toBeLessThan(0.005);
+  };
+  const addGame = async (method) => {
+    await p.getByRole("link", { name: "Add game", exact: true }).click();
+    if (method) await button(method).click();
+  };
+  // A centered falling block must visibly meet the player at the instant
+  // the game ends or the first point is awarded, even on a tall phone.
+  const gaps = [];
+  for (const [id, name] of [
+    [2, "Starfall"],
+    [3, "Slime Grove"],
+  ]) {
+    const tall = await b.newPage({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const start = new Date("2026-01-01T00:00:00Z");
+    await tall.clock.install({ time: start });
+    await tall.goto(root + "/?src=share#game/" + id + "/play");
+    await expect(tall.locator(".feed h1")).toHaveText(name);
+    await tall.clock.pauseAt(new Date(start.getTime() + 60000));
+    await tall.evaluate(() => {
+      Math.random = () => 0.5;
+      const ctx = CanvasRenderingContext2D.prototype;
+      const fill = ctx.fillRect;
+      const label = ctx.fillText;
+      let bottom = -Infinity;
+      let top;
+      ctx.fillRect = function (x, y, w, h) {
+        if (w === 14 && this.fillStyle === "#150d2d")
+          bottom = Math.max(bottom, y + h);
+        if (w === 18 && this.fillStyle === "#111121") top = y;
+        return fill.call(this, x, y, w, h);
+      };
+      ctx.fillText = function (text, ...args) {
+        if (
+          !window.contact &&
+          (text.includes("Tap to retry") || text.endsWith("• 1"))
+        )
+          window.contact = { text, gap: top - bottom };
+        return label.call(this, text, ...args);
+      };
+    });
+    await tall.getByRole("button", { name: "Play now" }).click();
+    await tall.locator("canvas").waitFor();
+    await tall.clock.runFor(1650);
+    const contact = await tall.evaluate(() => window.contact);
+    assert.match(contact?.text ?? "", id === 2 ? /Tap to retry/ : /• 1$/);
+    gaps.push(Math.round(contact.gap * 10) / 10);
+    await tall.close();
+  }
+  console.log("Portrait gaps at contact, dodge and catch", gaps);
+  assert(
+    gaps.every((gap) => gap <= 0 && gap > -6),
+    "Falling blocks should touch the player at contact",
   );
-  assert.equal((await fetch(root + "/toppleverse.webp")).status, 200);
+  await home();
   for (const width of [1440, 1024, 780, 390, 320]) {
     await p.setViewportSize({ width, height: width >= 1024 ? 900 : 844 });
     await p.evaluate(() => document.fonts.ready);
@@ -129,19 +197,44 @@ try {
       ),
       "overflow at " + width,
     );
-    await expect(button("Upload your game")).toBeInViewport();
+    await expect(button("Play now")).toBeInViewport();
+    await expect(button("Next game")).toBeInViewport();
     if (width === 1440 || width === 390)
-      await p.screenshot({ path: "test-results/discovery-" + width + ".png" });
+      await p.screenshot({ path: dir + "/discovery-" + width + ".png" });
   }
   await p.setViewportSize({ width: 1280, height: 840 });
-  await button("Next game").click();
-  await expect(headline).toHaveText("Earlier");
-  await button("Next game").click();
-  await expect(headline).toHaveText("Skybound");
+  // One input starts the run, without a game-page detour or another tap.
+  await p.keyboard.press("Space");
+  await p.locator("canvas").waitFor();
+  await expect
+    .poll(() =>
+      p.locator("canvas").evaluate((c) => {
+        const data = c
+          .getContext("2d")
+          .getImageData(0, 0, c.width, c.height).data;
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i] === 255 && data[i + 1] === 56 && data[i + 2] === 88)
+            return true;
+        return false;
+      }),
+    )
+    .toBe(true);
+  await p.keyboard.press("ArrowUp");
+  await expect(p.locator("canvas")).toBeFocused();
+  await p.keyboard.press("ArrowDown");
+  await expect(headline).toHaveText("Toppleverse");
+  await expect(p.locator("canvas,iframe")).toHaveCount(0);
+  await expect(p.locator(".maker")).toContainText("@toppleverse");
+  await expect(p.locator(".reel:not([inert]) .scene")).toHaveCSS(
+    "background-image",
+    /toppleverse\.webp/,
+  );
+  assert.equal((await fetch(root + "/toppleverse.webp")).status, 200);
+  await next("Earlier");
   await button("Previous game").click();
-  await button("Previous game").click();
+  await expect(headline).toHaveText("Toppleverse");
   await button("Play now").click();
-  await p.waitForURL("**/#game/8/play");
+  await p.locator("iframe").waitFor();
   if (previous) {
     const frame = p.frameLocator("iframe").first();
     await frame.locator("#play").waitFor();
@@ -158,19 +251,120 @@ try {
     await p.keyboard.up("Shift");
     await p.keyboard.up("f");
   }
+  // A copied link should highlight this game without loading it or
+  // recording a launch for the recipient.
+  await p.evaluate(() => {
+    navigator.clipboard.writeText = async (text) => {
+      window.copiedLink = text;
+    };
+  });
+  await button("Copy game link").click();
+  await expect(p.locator(".copyNote")).toHaveText("Link copied");
+  const shared = await p.evaluate(() => window.copiedLink);
+
+  const recipient = await b.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  let starts = 0;
+  recipient.on("request", (request) => {
+    if (
+      request.url().includes("/api/game?") ||
+      request.postDataJSON?.()?.action === "play"
+    )
+      starts++;
+  });
+  const stripped = new URL(shared);
+  stripped.search = "";
+  for (const link of [shared, stripped.href, root + "/#game/8/play"]) {
+    await recipient.goto("about:blank");
+    await recipient.goto(link);
+    await expect(recipient.locator(".feed h1")).toHaveText("Toppleverse");
+    await expect(recipient.locator("iframe,canvas")).toHaveCount(0);
+    assert.equal(starts, 0);
+  }
+  assert.equal(shared, root + "/?src=share#Discover/8");
+  const touch = await recipient.context().newCDPSession(recipient);
+  const swipeUp = async () => {
+    for (const y of [630, 560, 490, 420, 350, 280, 210, 140]) {
+      await touch.send("Input.dispatchTouchEvent", {
+        type: y === 630 ? "touchStart" : "touchMove",
+        touchPoints: [{ x: 155, y }],
+      });
+    }
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  };
+  await swipeUp();
+  await expect(recipient.locator(".feed h1")).toHaveText("Earlier");
+  assert.equal(starts, 0);
+  db.exec("INSERT INTO hidden VALUES(7,0)");
+  await recipient.getByRole("button", { name: "Play now" }).tap();
+  await expect(recipient.locator(".feed [role=alert]")).toContainText(
+    "Game unavailable",
+  );
+  await expect(recipient.locator("iframe,canvas")).toHaveCount(0);
+  db.exec("DELETE FROM hidden WHERE game=7");
+  await recipient.goto(root);
+  await expect(recipient.locator(".feed h1")).toHaveText("Skybound");
+  await recipient.getByRole("button", { name: "Play now" }).tap();
+  const run = await recipient.locator("canvas").elementHandle();
+  // Drag more than half a screen up, then move back without releasing.
+  const dragTo = (y) =>
+    touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: 155, y }],
+    });
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: 155, y: 650 }],
+  });
+  for (const y of [560, 470, 380, 290, 200, 140]) await dragTo(y);
+  const offset = () =>
+    recipient
+      .locator(".reels")
+      .evaluate((el) => el.scrollTop / el.clientHeight);
+  await expect.poll(offset).toBeGreaterThan(0.5);
+  for (const y of [200, 290, 380, 470, 560, 650]) await dragTo(y);
+  await touch.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect.poll(offset).toBeLessThan(0.01);
+  assert(
+    await run.evaluate((c) => c.isConnected),
+    "Reversing a swipe lost the running game",
+  );
+  await swipeUp();
+  await expect(recipient.locator(".feed h1")).toHaveText("Toppleverse");
+  await expect(recipient.locator("canvas,iframe")).toHaveCount(0);
+  await recipient.close();
   await home();
-  await p.getByText("Link a game", { exact: true }).click();
-  await p.getByLabel("Game or store page").waitFor();
-  await home();
-  await p.getByText("Build in Studio", { exact: true }).click();
+  await addGame();
+  const url = p.getByLabel("Game or store page");
+  await expect(url).toBeFocused();
+  await url.fill("https://storm-passage.pages.dev/");
+  const title = p.getByLabel("Game title", { exact: true });
+  await expect(title).toHaveValue("Storm Passage");
+  await title.fill("Across the ocean");
+  await url.fill("https://example.org/a-game");
+  await expect(title).toHaveValue("Across the ocean");
+  await expect(p.locator(".hostPreview")).toContainText("example.org");
+  await button("Studio").click();
   await p.locator(".studio").waitFor();
-  await home();
+  await button("Link").click();
+  await expect(title).toHaveValue("Across the ocean");
+  await p.getByRole("link", { name: "Browse" }).click();
   await p.getByText("Enter the jam", { exact: true }).click();
   await p.locator(".challenge").waitFor();
   await home();
   const pick = async (name, html) => {
+    await addGame("Upload");
     const chosen = p.waitForEvent("filechooser");
-    await button("Upload your game").focus();
+    await button("Choose game file").focus();
     await p.keyboard.press("Enter");
     await (
       await chosen
@@ -191,14 +385,17 @@ try {
     const d = new DataTransfer();
     d.items.add(
       new File(
-        ["<title>Jump Fest</title><button>Try it</button>"],
+        [
+          `<title>Jump Fest</title><button onclick="parent.postMessage({type:'bitcade:score',score:14},'*')">Try it</button>`,
+        ],
         "jump.html",
         { type: "text/html" },
       ),
     );
     return d;
   });
-  await p.locator(".invite").dispatchEvent("drop", { dataTransfer: drag });
+  await addGame("Upload");
+  await p.locator(".dropzone").dispatchEvent("drop", { dataTransfer: drag });
   await expect(p.getByLabel("Game title", { exact: true })).toHaveValue(
     "Jump Fest",
   );
@@ -213,23 +410,155 @@ try {
   await p.waitForURL("**/#game/9");
   await button("Copy game link").waitFor();
   await home();
-  await expect(headline).toHaveText("Jump Fest");
-  await expect(p.locator(".badge")).toContainText("@gamefan");
+  await next("Jump Fest");
+  await expect(p.locator(".maker")).toContainText("@gamefan");
+  const players = async () => (await catalog()).find((g) => g.id === 9).players;
+  assert.equal(await players(), 0);
+  await button("Play now").click();
+  await p.frameLocator("iframe").getByText("Try it").click();
+  await expect(p.locator(".soloBest")).toContainText("Saved");
+  assert.equal(
+    db.prepare("SELECT best FROM scores WHERE game=9").get().best,
+    14,
+  );
+  assert.equal(await players(), 1);
+  await button("Stop game").click();
+  await button("Discussion").click();
+  await expect(p.locator("#discussion")).toBeFocused();
   await expect(p.locator('nav a[href="#Profile"]')).toContainText("100 XP");
+  await p.goBack();
+  await expect(headline).toHaveText("Jump Fest");
+  await expect(p.locator("iframe,canvas")).toHaveCount(0);
+  await button("Like").click();
+  await expect(button("Unlike")).toBeVisible();
+  await expect(headline).toHaveText("Jump Fest");
   add.run(10, "A".repeat(40), "B".repeat(200), "longcreatorname", plain);
-  await p.reload();
-  await expect(headline).toHaveText("A".repeat(40));
-  await expect(p.locator(".slides .dot")).toHaveCount(9);
+  await home();
+  await next("A".repeat(40));
   await p.setViewportSize({ width: 320, height: 730 });
   assert(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
+  await p.getByRole("link", { name: "Browse" }).click();
   await p.getByLabel("Search games").fill("Earlier");
-  await expect(p.locator(".invite")).toHaveCount(0);
+  await expect(p.locator(".feed")).toHaveCount(0);
   await expect(p.locator(".card")).toHaveCount(1);
+  // Hold a Like response across a swipe. Neither recording a visit nor
+  // completing an already scheduled scroll should depend on that response.
+  const delayLike = async (page) => {
+    const request = Promise.withResolvers();
+    const release = Promise.withResolvers();
+    await page.route("**/api?*", async (route) => {
+      if (route.request().postDataJSON()?.action !== "like")
+        return route.continue();
+      const response = await route.fetch();
+      request.resolve();
+      await release.promise;
+      await route.fulfill({ response });
+    });
+    await page.getByRole("button", { name: "Like", exact: true }).click();
+    await request.promise;
+    return release.resolve;
+  };
+
+  // Simulate a browser without scrollend. Pause time inside the 120 ms
+  // fallback window so the Like deterministically refreshes the catalog.
+  const oldBrowser = await memberContext.newPage();
+  await oldBrowser.addInitScript(() => {
+    for (
+      let proto = HTMLElement.prototype;
+      proto;
+      proto = Object.getPrototypeOf(proto)
+    )
+      Reflect.deleteProperty(proto, "onscrollend");
+  });
+  await oldBrowser.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
+  await oldBrowser.goto(root);
+  await expect(oldBrowser.locator(".feed h1")).toHaveText("Skybound");
+  const reels = oldBrowser.locator(".reels");
+  assert(await reels.evaluate((el) => !("onscrollend" in el)));
+  const finishLike = await delayLike(oldBrowser);
+  await oldBrowser.clock.pauseAt(new Date("2026-01-01T00:01:00Z"));
+  await reels.evaluate((el) => {
+    el.scrollTop = el.clientHeight;
+    el.dispatchEvent(new Event("scroll"));
+  });
+  await oldBrowser.clock.runFor(32);
+  finishLike();
+  await expect(
+    oldBrowser.getByRole("button", { name: "Unlike" }),
+  ).toBeEnabled();
+  await oldBrowser.clock.runFor(200);
+  await expect(oldBrowser.locator(".feed h1")).toHaveText("A".repeat(40));
+  await expect(oldBrowser.locator(".startRun")).toBeInViewport();
+  await oldBrowser.close();
+
+  // Test a link in a fresh account and intercept its destination locally.
+  const phone = await b.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  phone.on("pageerror", (e) => errors.push(e.message));
+  const storm = "https://storm-passage.pages.dev/";
+  let visits = 0;
+  await phone.context().route(storm, (r) => {
+    visits++;
+    return r.fulfill({ body: "Local game stand-in", contentType: "text/html" });
+  });
+  await phone.goto(root);
+  await phone.locator("nav .create").click();
+  await phone.getByLabel("Game or store page").fill(storm);
+  await phone.getByLabel("Description and controls").fill("Steer the boat.");
+  await phone.getByText("Sign up to publish").click();
+  await phone.locator("dialog").getByLabel("Handle").fill("sailor");
+  await phone.locator("dialog").getByLabel("Password").fill(randomUUID());
+  await phone.locator("dialog").getByText("Create account").click();
+  await expect(phone.getByLabel("Game title", { exact: true })).toHaveValue(
+    "Storm Passage",
+  );
+  await expect(phone.getByLabel("Game or store page")).toHaveValue(storm);
+  await phone.getByText("Publish game", { exact: true }).click();
+  await expect(phone.locator("#publishedGame")).toHaveText("Storm Passage");
+  const listingId = Number(new URL(phone.url()).hash.split("/")[1]);
+  await phone.locator(".brand").click();
+  await expect(phone.locator(".feed h1")).toHaveText("Skybound");
+  const finishPhoneLike = await delayLike(phone);
+  let visitPosts = 0;
+  phone.on("request", (request) => {
+    if (
+      request.url().includes("/api?") &&
+      request.postDataJSON()?.action === "visit"
+    )
+      visitPosts++;
+  });
+  await phone.getByRole("button", { name: "Next game", exact: true }).tap();
+  await expect(phone.locator(".feed h1")).toHaveText("Storm Passage");
+  await expect(phone.locator(".offsiteHost")).toContainText(
+    "storm-passage.pages.dev",
+  );
+  await expect(phone.locator("iframe,canvas")).toHaveCount(0);
+  assert.equal(visits, 0);
+  const [external] = await Promise.all([
+    phone.waitForEvent("popup"),
+    phone.getByRole("link", { name: "Open game", exact: true }).tap(),
+  ]);
+  await expect(external.getByText("Local game stand-in")).toBeVisible();
+  await external.close();
+  assert.equal(visits, 1);
+  await expect
+    .poll(async () => (await catalog()).find((g) => g.id === listingId).players)
+    .toBe(1);
+  assert.equal(visitPosts, 1);
+  finishPhoneLike();
+  await expect(
+    phone.getByRole("button", { name: "Like", exact: true }),
+  ).toBeEnabled();
+  await expect(phone.locator(".feed h1")).toHaveText("Storm Passage");
+  await phone.close();
   assert.deepEqual(errors, []);
   console.log(
-    "Passed responsive discovery, carousel, play, shortcuts, preview, retry, guest signup, first feature, 100 XP and search",
+    "Passed responsive feed, active-only play, clicks, keyboard, links, preview, retry, guest signup, newest upload, counting, 100 XP and search",
   );
 } finally {
   await b?.close();

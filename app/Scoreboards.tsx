@@ -261,12 +261,14 @@ export function Solo({
   user,
   refresh,
   signIn,
+  autoStart,
 }: {
   game: Game;
   html?: string;
   user: string;
   refresh: () => void;
   signIn: () => void;
+  autoStart?: boolean;
 }) {
   const [best, setBest] = useState(0),
     [saved, confirm] = useState(0),
@@ -317,7 +319,7 @@ export function Solo({
   }, [user, game.id, game.boards]);
   return (
     <>
-      <Player {...game} html={html} onScore={score} />
+      <Player {...game} html={html} onScore={score} autoStart={autoStart} />
       {!!game.boards && (
         <div className="soloBest">
           <Trophy /> Best this session <b>{best.toLocaleString("en-US")}</b>

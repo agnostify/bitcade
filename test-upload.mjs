@@ -169,6 +169,7 @@ try {
     return route.abort();
   });
   await p.goto(origin + "/#Create", { waitUntil: "networkidle" });
+  await button("Upload").click();
   await expect(button("Choose game file")).toBeVisible();
   await expect(p.getByText("Cover world")).toHaveCount(0);
   await expect(title).toHaveCount(0);
