@@ -197,7 +197,9 @@ try {
   const title = page.locator(".gameCaption h1");
   await page.goto(root);
   await expect(title).toHaveText(storm.title);
-  await expect(page.locator(".maker")).toHaveText("By " + picks[0].maker);
+  await expect(page.locator(".reel:not([inert]) .maker")).toHaveText(
+    "By " + picks[0].maker,
+  );
   await expect(page.locator(".openOffsite")).toHaveAttribute(
     "href",
     storm.link,
@@ -228,6 +230,37 @@ try {
     assert.deepEqual(size, [0, 0, false], width + "px feed");
     await page.screenshot({ path: dir + "/discover" + width + ".png" });
   }
+  for (const [name, path] of [
+    ["Made by Agnostify", "/"],
+    ["Join our newsletter", "/newsletter"],
+  ]) {
+    const link = page.getByRole("link", { name, exact: true });
+    await expect(link).toBeInViewport();
+    const url = new URL(await link.getAttribute("href"));
+    assert.equal(url.origin + url.pathname, "https://agnostify.com" + path);
+    assert.equal(url.searchParams.get("utm_source"), "slopcade");
+  }
+
+  // Hold scrollend through a fast swipe past the initial previews and back.
+  const reels = page.locator(".reels");
+  await reels.evaluate((el) => {
+    el.addEventListener("scrollend", (e) => e.stopImmediatePropagation(), true);
+    el.scrollTop = 5 * el.clientHeight;
+  });
+  await expect(
+    page.locator(".reel").nth(5).locator(".cardTitle"),
+  ).toBeInViewport();
+  await expect(page.locator(".reel").nth(6).locator(".scene")).toHaveCSS(
+    "background-image",
+    /picks/,
+  );
+  await expect(title).toHaveText(storm.title);
+  await expect(page.locator(".feedActions")).toHaveCount(1);
+  await expect(page.locator("iframe,canvas")).toHaveCount(0);
+  await reels.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await expect(title).toBeInViewport();
   await button("3D worlds").click();
   await expect(page).toHaveURL(root + "/#Discover/worlds");
   const group = initial.games.filter((g) => g.category === "worlds");

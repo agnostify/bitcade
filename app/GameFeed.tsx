@@ -36,6 +36,62 @@ type Props = {
   signup: () => void;
 };
 
+function GameCaption({
+  game,
+  details,
+  playing,
+  error,
+}: {
+  game: Game;
+  details?: Props["details"];
+  playing?: boolean;
+  error?: string;
+}) {
+  const pick = credit(game);
+  const host = game.link ? new URL(game.link).host : null;
+  const Title = details ? "h1" : "span";
+  return (
+    <div className={pick ? "gameCaption picked" : "gameCaption"}>
+      <div>
+        <Title className="cardTitle" title={game.title}>
+          {game.title}
+        </Title>
+        {pick ? (
+          <button className="maker" onClick={() => details?.(game)}>
+            {byline(game)} <Info aria-hidden />
+          </button>
+        ) : (
+          <span className="maker">{byline(game)}</span>
+        )}
+      </div>
+      {pick && <p className="pickSummary">{pick.description}</p>}
+      {!playing && (
+        <p className={host ? "offsiteHost" : undefined}>
+          {host ? (
+            <>
+              <b title={host}>{host}</b> Opens in a new tab
+            </>
+          ) : game.id <= worlds.length ? (
+            [
+              "Tap to jump over the blocks.",
+              "Drag to dodge the blocks.",
+              "Drag to catch the gold.",
+            ][game.mode]
+          ) : (
+            game.description
+          )}
+        </p>
+      )}
+      {error && (
+        <span role="alert">
+          <CircleAlert />
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function GameStage({
   game,
   user,
@@ -54,7 +110,6 @@ function GameStage({
   const button = useRef<HTMLButtonElement>(null);
   const external = game.link ? new URL(game.link) : null;
   const playing = file !== undefined;
-  const pick = credit(game);
   const host = external?.host;
 
   // The card unmounts when it leaves the feed. A late file belongs only
@@ -167,42 +222,12 @@ function GameStage({
             player.
           </small>
         )}
-        <div className={pick ? "gameCaption picked" : "gameCaption"}>
-          <div>
-            <h1 title={game.title}>{game.title}</h1>
-            {pick ? (
-              <button className="maker" onClick={() => details(game)}>
-                {byline(game)} <Info aria-hidden />
-              </button>
-            ) : (
-              <span className="maker">{byline(game)}</span>
-            )}
-          </div>
-          {pick && <p className="pickSummary">{pick.description}</p>}
-          {!playing && (
-            <p className={external ? "offsiteHost" : undefined}>
-              {external ? (
-                <>
-                  <b title={host}>{host}</b> Opens in a new tab
-                </>
-              ) : game.id <= worlds.length ? (
-                [
-                  "Tap to jump over the blocks.",
-                  "Drag to dodge the blocks.",
-                  "Drag to catch the gold.",
-                ][game.mode]
-              ) : (
-                game.description
-              )}
-            </p>
-          )}
-          {error && (
-            <span role="alert">
-              <CircleAlert />
-              {error}
-            </span>
-          )}
-        </div>
+        <GameCaption
+          game={game}
+          details={details}
+          playing={playing}
+          error={error}
+        />
         {playing && (
           <button className="endRun" onClick={stop}>
             <X />
@@ -253,6 +278,15 @@ export function GameFeed(props: Props) {
     0,
     games.findIndex((game) => game.id === activeId),
   );
+  // Follow the swipe for artwork and titles only. The player stays put
+  // until scrollend so a cancelled drag never restarts the game.
+  const [visible, setVisible] = useState(current);
+  function indexAt(el: HTMLDivElement) {
+    return Math.max(
+      0,
+      Math.min(games.length - 1, Math.round(el.scrollTop / el.clientHeight)),
+    );
+  }
   // Snap to the saved game when returning, or when a catalog refresh
   // inserts a new upload ahead of the current game.
   const positioned = useRef<{ id: number; index: number } | null>(null);
@@ -261,6 +295,7 @@ export function GameFeed(props: Props) {
     const last = positioned.current;
     if (el && (!last || (last.id === activeId && last.index !== current))) {
       el.scrollTop = current * el.clientHeight;
+      setVisible(current);
     }
     positioned.current = { id: activeId, index: current };
   }, [current, activeId]);
@@ -268,8 +303,7 @@ export function GameFeed(props: Props) {
   // a Like updates the list between the last scroll and its idle timer.
   const settleAt = useEffectEvent((el: HTMLDivElement) => {
     if (!el.clientHeight) return;
-    const i = Math.round(el.scrollTop / el.clientHeight);
-    const next = games[Math.max(0, Math.min(games.length - 1, i))];
+    const next = games[indexAt(el)];
     if (next) select(next.id);
   });
   const hasGames = games.length > 0;
@@ -349,10 +383,18 @@ export function GameFeed(props: Props) {
   if (!count) return <p>Game unavailable.</p>;
   return (
     <section className="feed" aria-label="Discover games">
-      <div ref={scroller} className="reels" tabIndex={0} aria-label="Games">
+      <div
+        ref={scroller}
+        onScroll={({ currentTarget }) => {
+          if (currentTarget.clientHeight) setVisible(indexAt(currentTarget));
+        }}
+        className="reels"
+        tabIndex={0}
+        aria-label="Games"
+      >
         {games.map((game, i) => (
           <div className="reel" key={game.id} inert={i !== current}>
-            {Math.abs(i - current) <= 1 && (
+            {(i === current || Math.abs(i - visible) <= 3) && (
               <div
                 data-art={
                   game.uploaded || game.customCover || game.pick
@@ -362,8 +404,12 @@ export function GameFeed(props: Props) {
                 className={"scene world" + game.world}
                 style={{ backgroundImage: "url(" + coverURL(game) + ")" }}
               >
-                {i === current && (
+                {i === current ? (
                   <GameStage key={props.user} {...props} game={game} />
+                ) : (
+                  <div className="stage">
+                    <GameCaption game={game} />
+                  </div>
                 )}
               </div>
             )}
