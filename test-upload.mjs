@@ -12,7 +12,7 @@ import postgres from "postgres";
 const pg = process.argv.includes("--postgres");
 const port = pg ? 3263 : 3262;
 const local = "http://127.0.0.1:" + port;
-const origin = pg ? "https://bitcade.agnostify.com" : local;
+const origin = pg ? "https://slopcade.agnostify.com" : local;
 const cartridge = "https://bitcade-cartridge.vercel.app";
 mkdirSync("test-results", { recursive: true });
 const dir = mkdtempSync("test-results/submission-");

@@ -8,6 +8,7 @@ const player = "https://bitcade-cartridge.vercel.app/";
 const sites = [
   "https://bitcade-six.vercel.app",
   "https://bitcade.agnostify.com",
+  "https://slopcade.agnostify.com",
 ];
 const config = JSON.parse(readFileSync("cartridge/vercel.json", "utf8"));
 const headers = Object.fromEntries(

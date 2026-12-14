@@ -1,6 +1,6 @@
 # Slopcade
 
-[Play the public beta](https://bitcade-six.vercel.app/?src=github) · [Enter the One Button Jam](https://agnostify.com/bitcade?src=github) · [Get the editable starter](public/orbit-skip.html)
+[Play the public beta](https://slopcade.agnostify.com/?src=github) · [Enter the One Button Jam](https://agnostify.com/bitcade?src=github) · [Get the editable starter](public/orbit-skip.html)
 
 Change one rule in Orbit Skip, upload the HTML file on the jam page and copy your game link. The jam also accepts ZIP games, game links and Studio projects. You can play without an account. Sign up to publish, comment or count toward the weekly leaderboard.
 

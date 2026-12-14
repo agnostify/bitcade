@@ -4,7 +4,7 @@
 <script>
 function loadGame(event) {
   if (event.source !== parent || parent === window) return
-  if (event.origin !== "https://bitcade-six.vercel.app" && event.origin !== "https://bitcade.agnostify.com") return
+  if (event.origin !== "https://bitcade-six.vercel.app" && event.origin !== "https://bitcade.agnostify.com" && event.origin !== "https://slopcade.agnostify.com") return
   if (typeof event.data !== "string" || event.data.length > 1000000) return
   removeEventListener("message",loadGame)
   document.open()

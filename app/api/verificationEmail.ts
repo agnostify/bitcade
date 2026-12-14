@@ -37,7 +37,7 @@ ${newsletter}`;
 <body style="margin:0;padding:0;background:#0c0d12">
   <div lang="en" dir="ltr" style="background:#0c0d12;padding:32px 16px 16px;text-align:center;font-family:Arial,Helvetica,sans-serif;color:#f6f6fa">
     <div style="max-width:420px;margin:0 auto">
-      <img src="https://bitcade.agnostify.com/slopcade.png" width="64" height="64" alt="Slopcade" style="display:block;margin:0 auto;border:0">
+      <img src="https://slopcade.agnostify.com/slopcade.png" width="64" height="64" alt="Slopcade" style="display:block;margin:0 auto;border:0">
       <h1 style="margin:18px 0 20px;font-size:26px;line-height:32px;letter-spacing:-0.6px">Verify your email</h1>
       <div style="border:1px solid #363743;border-radius:14px;background:#1b1c25;padding:18px 0;color:#bdff60;font:bold 34px/42px 'Courier New',monospace;letter-spacing:4px;white-space:nowrap;-webkit-user-select:all;user-select:all">${code}</div>
       <p style="margin:20px 0 0;font-size:16px;line-height:24px;overflow-wrap:anywhere">${safeInstruction}<br>${expiry}</p>

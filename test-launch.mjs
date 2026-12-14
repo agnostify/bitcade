@@ -144,7 +144,7 @@ try {
     assert.ok(verification.text.split("\n").includes(link));
   for (const body of [verification.text, verification.html]) {
     assert.match(body, /Enter this code in Slopcade for @tester/);
-    assert.doesNotMatch(body, /Bitcade(?!\.agnostify\.com)/i);
+    assert.doesNotMatch(body, /Bitcade/i);
     assert.match(body, /10 minutes/);
     assert.ok(!body.includes(email));
   }
@@ -152,7 +152,7 @@ try {
     viewport: { width: 320, height: 600 },
   });
   await message.route("**/*", (route) =>
-    route.request().url() === "https://bitcade.agnostify.com/slopcade.png"
+    route.request().url() === "https://slopcade.agnostify.com/slopcade.png"
       ? route.fulfill({ path: "public/slopcade.png", contentType: "image/png" })
       : route.abort(),
   );
@@ -170,7 +170,7 @@ try {
     code(),
   );
   const logo = await message.locator("img").getAttribute("src");
-  assert.equal(logo, "https://bitcade.agnostify.com/slopcade.png");
+  assert.equal(logo, "https://slopcade.agnostify.com/slopcade.png");
   assert.equal((await fetch(base + new URL(logo).pathname)).status, 200);
   assert.deepEqual(
     await message
