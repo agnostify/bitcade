@@ -131,8 +131,21 @@ try {
   assert.equal((await query("SELECT * FROM releases")).length, 0);
   assert.ok((await query("SELECT to_regclass('public.bitcade_v6') AS v"))[0].v);
   await stop();
+  await pg.exec(`DROP TABLE bitcade_v7; DROP TABLE game_devices;
+    INSERT INTO scores VALUES(7,'player',62,1,62);
+    INSERT INTO hidden VALUES(7,0);`);
+  const upgraded = await start(true);
+  assert.ok(!upgraded.games.some((g) => g.id === 7));
+  assert.equal(
+    (await query("SELECT best FROM scores WHERE game=7"))[0].best,
+    62,
+  );
+  assert.equal((await query("SELECT * FROM game_devices")).length, 0);
+  assert.equal(await total(), 8 + picks.length - 1);
+  assert.equal((await editorial()).find((g) => g.id === 8).author, "author");
+  await stop();
   await pg.exec(
-    "ALTER TABLE games ALTER COLUMN id RESTART WITH 90; DROP TABLE bitcade_v6",
+    "ALTER TABLE games ALTER COLUMN id RESTART WITH 90; DROP TABLE bitcade_v7; DROP TABLE bitcade_v6",
   );
   await start(true);
   assert.equal(await total(), 8 + picks.length - 1);
@@ -167,16 +180,22 @@ try {
     local.prepare("SELECT title FROM games WHERE id=9").get().title,
     "User title",
   );
+  assert.ok(initial.games.find((g) => g.id === 7).mobile);
+  assert.equal(initial.games.find((g) => g.id === 8).mobile, 0);
   for (const p of picks) {
     const g = initial.games.find((g) => g.pick === p.slug);
     assert.equal(g.link, p.link);
     assert.equal(g.category, p.category);
+    assert.equal(g.mobile, Number(p.mobile));
     assert.equal(g.boards + g.duels + g.uploaded + g.players + g.likes, 0);
     assert.ok(g.description.includes(p.maker));
   }
   assert.equal(local.prepare("SELECT COUNT(*) AS n FROM releases").get().n, 0);
   await stop();
-  local.exec("DROP TABLE bitcade_v6");
+  local.exec("DROP TABLE bitcade_v7; DROP TABLE game_devices;");
+  assert.deepEqual((await start()).games, initial.games);
+  await stop();
+  local.exec("DROP TABLE bitcade_v6; DROP TABLE bitcade_v7");
   assert.equal((await start()).games.length, initial.games.length);
   const storm = initial.games.find((g) => g.pick === "storm");
   const id = storm.id;
@@ -199,6 +218,14 @@ try {
   await expect(title).toHaveText(storm.title);
   await expect(page.locator(".reel:not([inert]) .maker")).toHaveText(
     "By " + picks[0].maker,
+  );
+  await expect(page.locator(".reel")).toHaveCount(
+    initial.games.filter((g) => g.mobile).length,
+  );
+  // The unconfirmed upload (8) would otherwise precede the Studio game (7).
+  await expect(page.locator(".upNext strong")).toHaveText("Old title");
+  await expect(page.locator(".reel").nth(1).locator(".cardTitle")).toHaveText(
+    "Old title",
   );
   await expect(page.locator(".openOffsite")).toHaveAttribute(
     "href",
@@ -275,7 +302,10 @@ try {
   await expect(title).toBeInViewport();
   await button("3D worlds").click();
   await expect(page).toHaveURL(root + "/#Discover/worlds");
-  const group = initial.games.filter((g) => g.category === "worlds");
+  const group = initial.games.filter(
+    (g) => g.category === "worlds" && g.mobile,
+  );
+  await expect(page.locator(".reel")).toHaveCount(group.length);
   await expect(title).toHaveText(group[0].title);
   await button("Next game").click();
   await expect(title).toHaveText(group[1].title);
@@ -297,6 +327,12 @@ try {
   await expect(page.locator(".cards")).not.toContainText("Storm Passage");
   await button("All").click();
   await expect(page.locator(".cards .card")).toHaveCount(initial.games.length);
+  await expect(
+    page.locator(".card").filter({ hasText: "Earlier upload" }),
+  ).toContainText("Desktop only");
+  await expect(
+    page.locator(".card").filter({ hasText: storm.title }),
+  ).toContainText("Desktop and mobile");
   await page.screenshot({ path: dir + "/browse.png", fullPage: true });
   for (const pick of picks) {
     await page.goto(root + "/#pick/" + pick.slug);
@@ -330,6 +366,12 @@ try {
     assert.equal(res.status(), status, data.action + " " + body.error);
     return body;
   };
+  const devices = { action: "devices", id: 8, mobile: true };
+  await post(devices, 400);
+  await post({ action: "signup", name: "member", password: randomUUID() });
+  await post({ ...devices, id: 9 }, 403); // owns the listing, but it has a curated credit
+  await post(devices, 403);
+  await post({ action: "logout" });
   await post({ action: "signup", name: "maker", password: randomUUID() });
   await post({ action: "arena", id, op: "board" }, 404);
   await post({ action: "visit", id });
@@ -349,6 +391,7 @@ try {
     world: 1,
   };
   await post({ ...publish, category: "unknown" }, 400);
+  await post({ ...publish, mobile: "true", html: "<button>Tap</button>" }, 400);
   for (const link of [
     storm.link,
     storm.link + "#start",
@@ -365,6 +408,8 @@ try {
   const own = accepted.games.find((g) => g.id === accepted.id);
   assert.equal(own.category, "worlds");
   assert.equal(own.pick, null);
+  assert.equal(own.mobile, 1);
+  await post({ ...devices, id: own.id, mobile: false }, 403);
   assert.equal(accepted.xp, 100);
   await page.goto(root + "/#Create/studio");
   await page.locator(".studio summary").first().click();
@@ -393,7 +438,35 @@ try {
   await page.getByLabel("Description and controls").fill("Drag to fly");
   await button("Publish game").click();
   await expect(page.locator("#publishedGame")).toBeVisible();
-  assert.equal((await state()).games[0].category, "immersive");
+  const linkGame = (await state()).games[0];
+  assert.equal(linkGame.category, "immersive");
+  assert.equal(linkGame.mobile, 0);
+  await button("Change devices").click();
+  await page.getByRole("radio", { name: "Desktop and mobile" }).check();
+  await button("Save changes").click();
+  await expect(page.locator(".deviceSummary .deviceLabel")).toContainText(
+    "Desktop and mobile",
+  );
+  await expect(page.getByText("Device support updated.")).toBeVisible();
+  await page.goto(root + "/#Discover/immersive");
+  await expect(page.locator(".upNext strong")).toHaveText(linkGame.title);
+  for (const mobile of [undefined, 1, "true", {}]) {
+    await post({ ...devices, id: linkGame.id, mobile }, 400);
+  }
+  const upload = await post({
+    ...publish,
+    html: "<button>Tap</button>",
+    kind: "html",
+  });
+  assert.equal(upload.games[0].mobile, 0);
+  assert.equal(
+    local.prepare("SELECT * FROM listings WHERE game=?").get(upload.id),
+    undefined,
+  );
+  await post({ ...devices, id: upload.id });
+  assert.equal((await state()).games[0].mobile, 1);
+  local.prepare("INSERT INTO hidden VALUES(?,0)").run(upload.id);
+  await post({ ...devices, id: upload.id, mobile: false }, 404);
   local.prepare("INSERT INTO hidden VALUES(?,0)").run(id);
   await page.goto(root + "/#pick/storm");
   await expect(
@@ -403,8 +476,10 @@ try {
   await browser.close();
   browser = null;
   await stop();
-  local.exec("DROP TABLE bitcade_v6");
-  assert.ok(!(await start()).games.some((g) => g.pick === "storm"));
+  local.exec("DROP TABLE bitcade_v6; DROP TABLE bitcade_v7");
+  const restored = await start();
+  assert.ok(!restored.games.some((g) => g.pick === "storm"));
+  assert.equal(restored.games.find((g) => g.id === linkGame.id).mobile, 1);
   assert.equal(
     local
       .prepare("SELECT count(*) n FROM listings WHERE link=?")

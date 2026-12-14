@@ -1,6 +1,7 @@
 [
   {
     "slug": "storm",
+    "mobile": true,
     "title": "Storm Passage",
     "category": "immersive",
     "maker": "Heldeneye",
@@ -13,6 +14,7 @@
   },
   {
     "slug": "sky",
+    "mobile": true,
     "title": "Sky Isles",
     "category": "immersive",
     "maker": "Stanislav Sorokin",
@@ -25,6 +27,7 @@
   },
   {
     "slug": "water",
+    "mobile": true,
     "title": "Beautiful Water",
     "category": "worlds",
     "maker": "Victor Zakharov",
@@ -37,6 +40,7 @@
   },
   {
     "slug": "towers",
+    "mobile": true,
     "title": "Tower Building",
     "category": "arcade",
     "maker": "iamkun",
@@ -49,6 +53,7 @@
   },
   {
     "slug": "city",
+    "mobile": true,
     "title": "City Tour",
     "category": "worlds",
     "maker": "Joel Strait",
@@ -61,6 +66,7 @@
   },
   {
     "slug": "drift",
+    "mobile": false,
     "title": "Drift",
     "category": "worlds",
     "maker": "Christian Pasín Rey",
@@ -73,6 +79,7 @@
   },
   {
     "slug": "forest",
+    "mobile": false,
     "title": "The Hollow",
     "category": "immersive",
     "maker": "Drake Everett",
@@ -85,6 +92,7 @@
   },
   {
     "slug": "numbers",
+    "mobile": true,
     "title": "2048",
     "category": "arcade",
     "maker": "Gabriele Cirulli",
@@ -97,6 +105,7 @@
   },
   {
     "slug": "sail",
+    "mobile": true,
     "title": "Web Ocean 3D",
     "category": "worlds",
     "maker": "Pranshul Chandhok",
@@ -109,6 +118,7 @@
   },
   {
     "slug": "drive",
+    "mobile": false,
     "title": "Overdrive City",
     "category": "immersive",
     "maker": "Weiping Yan",
@@ -121,6 +131,7 @@
   },
   {
     "slug": "fluid",
+    "mobile": true,
     "title": "WebGL Fluid Simulation",
     "category": "immersive",
     "maker": "Pavel Dobryakov",
@@ -133,6 +144,7 @@
   },
   {
     "slug": "seed",
+    "mobile": true,
     "title": "SeedOcean",
     "category": "worlds",
     "maker": "lushiqiang",
@@ -145,6 +157,7 @@
   },
   {
     "slug": "race",
+    "mobile": false,
     "title": "HexGL",
     "category": "arcade",
     "maker": "Thibaut Despoulain",
@@ -157,6 +170,7 @@
   },
   {
     "slug": "room",
+    "mobile": false,
     "title": "A Dark Room",
     "category": "immersive",
     "maker": "doublespeak games",

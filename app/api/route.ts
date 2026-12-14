@@ -129,7 +129,9 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
       beta &&
       user &&
       typeof action === "string" &&
-      ["publish", "post", "report", "like", "settings"].includes(action) &&
+      ["publish", "post", "report", "like", "settings", "devices"].includes(
+        action,
+      ) &&
       !(await record(user, action, action === "publish" ? 3 : 20))
     )
       return fail("Slow down and try again in a minute.", 429);
@@ -305,6 +307,8 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         (["html", "zip"].includes(read("kind")) && !html)
       )
         return fail("Choose a web game or enter a valid https:// link.");
+      if (b.mobile !== undefined && typeof b.mobile !== "boolean")
+        return fail("Choose where people can play.");
       const category = b.category === undefined ? "" : b.category;
       if (category !== "" && !isCategory(category))
         return fail("Choose a category from the list.");
@@ -380,6 +384,7 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         link,
         cover,
         category,
+        b.mobile === true,
       );
     } else {
       id = Number(b.id);
@@ -394,7 +399,24 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
           ),
         ));
       if (!current) return fail("Game not found.", 404);
-      if (action === "settings") {
+      if (action === "devices") {
+        if (typeof b.mobile !== "boolean")
+          return fail("Choose where people can play.");
+        // Both uploads and links store nonempty HTML. A featured listing
+        // may have a community owner but uses the reviewed device support.
+        const result = await query(
+          `INSERT INTO game_devices(game,mobile)
+           SELECT g.id,? FROM games g
+           WHERE g.id=? AND g.author=? AND g.html<>'' AND ${visible}
+           AND NOT EXISTS (SELECT 1 FROM game_categories c WHERE c.game=g.id AND c.slug IS NOT NULL)
+           ON CONFLICT(game) DO UPDATE SET mobile=excluded.mobile`,
+          Number(b.mobile),
+          id,
+          user,
+        );
+        if (!result.changes)
+          return fail("Only the publisher can change device support.", 403);
+      } else if (action === "settings") {
         if (
           typeof b.boards !== "boolean" ||
           typeof b.duels !== "boolean" ||
@@ -482,6 +504,7 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
   const catalog = () =>
     query(
       `SELECT id,title,description,author,world,mode,speed,c.category,c.slug AS pick,${capabilities},CASE WHEN EXISTS(SELECT 1 FROM releases WHERE game=g.id AND kind LIKE 'jam-%') THEN 1 ELSE 0 END jam,CASE WHEN html!='' AND COALESCE(l.link,'')='' THEN 1 ELSE 0 END uploaded,
+ (SELECT mobile FROM game_devices WHERE game=g.id) AS mobile,
  COALESCE(l.link,'') AS link, CASE WHEN l.cover<>'' THEN 1 ELSE 0 END AS "customCover",
  CAST((SELECT count(*) FROM plays WHERE game=g.id AND played>?) AS INTEGER) players,
  CAST((SELECT count(*) FROM likes WHERE game=g.id) AS INTEGER) likes,
@@ -504,9 +527,19 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
           title: item.title,
           description: item.description + " By " + item.maker + ".",
           customCover: 0,
+          mobile: Number(item.mobile),
         };
     }
-    return g;
+    // Studio always has touch controls. Only the known launch upload
+    // predates this setting and has confirmed phone support.
+    const studio = !g.uploaded && !g.link;
+    const orbit =
+      g.id === 7 &&
+      g.author === "bitcade_jam" &&
+      g.title === "Orbit Skip" &&
+      !!g.jam &&
+      !!g.uploaded;
+    return { ...g, mobile: studio ? 1 : (g.mobile ?? Number(orbit)) };
   });
   const selected = games.find((g) => g.id === id);
   if (!selected) id = 0;

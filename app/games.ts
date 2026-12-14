@@ -30,6 +30,7 @@ export type Game = {
   liked: number;
   comments: number;
   uploaded: number;
+  mobile?: number;
   link?: string;
   pick?: string;
   category?: Category;

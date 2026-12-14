@@ -51,6 +51,7 @@ import {
   isCategory,
   type Category,
 } from "./collection";
+import { DeviceLabel, DeviceSettings } from "./DeviceSupport";
 
 function GameCredit({ game }: { game: Game }) {
   const item = credit(game);
@@ -111,6 +112,7 @@ const initial: State = {
     comments: 0,
     liked: 0,
     uploaded: 0,
+    mobile: 1,
   })),
   posts: [],
   xp: 0,
@@ -204,7 +206,7 @@ export default function Arcade() {
     const link =
       location.origin +
       "/?src=share#" +
-      (g.link ? "game/" : "Discover/") +
+      (g.link || !g.mobile ? "game/" : "Discover/") +
       g.id;
     try {
       await navigator.clipboard.writeText(link);
@@ -292,13 +294,14 @@ export default function Arcade() {
       (g) => g.id === s.id && g.id === Number(page.split("/")[1]),
     ),
     filtered = s.games.filter((g) => !filter || categoryOf(g) === filter),
-    startersFirst = filtered
+    eligible = filtered.filter((g) => g.mobile),
+    startersFirst = eligible
       .filter((g) => g.id <= worlds.length)
       .sort((a, b) => a.id - b.id),
-    community = filtered.filter((g) => g.id > worlds.length && !g.pick),
-    featured = filtered.filter((g) => g.pick),
+    community = eligible.filter((g) => g.id > worlds.length && !g.pick),
+    featured = eligible.filter((g) => g.pick),
     first =
-      filtered.find((g) => g.id === startAt) ||
+      eligible.find((g) => g.id === startAt) ||
       featured[0] ||
       startersFirst[0] ||
       community[0],
@@ -427,7 +430,7 @@ export default function Arcade() {
             if (shared) {
               const target = v.games.find((g: Game) => g.id === sharedId);
               if (!target) go("Unavailable");
-              else if (target.link) go("game/" + sharedId);
+              else if (target.link || !target.mobile) go("game/" + sharedId);
             }
             set(v);
           }
@@ -540,6 +543,10 @@ export default function Arcade() {
       if (action === "report") tell("Report received. Thank you.");
       if (action === "play") {
         play(true);
+        return true;
+      }
+      if (action === "devices") {
+        tell("Device support updated.");
         return true;
       }
       if (action === "settings") return true;
@@ -740,7 +747,12 @@ export default function Arcade() {
             </div>
           ) : !feed.length ? (
             <div className="emptyCategory">
-              <p>No games in this category yet.</p>
+              <p>
+                {filtered.length
+                  ? "No games in this category support mobile yet."
+                  : "No games in this category yet."}
+              </p>
+              <a href={categoryPath("Browse")}>See all games in Browse</a>
               <a href="#Create">Add a game</a>
               <button onClick={() => filterGames("")}>Show all games</button>
             </div>
@@ -838,6 +850,7 @@ export default function Arcade() {
                           <Logo />
                           {byline(g)}
                         </small>
+                        <DeviceLabel mobile={!!g.mobile} />
                         {!!(g.players || g.likes || g.comments) && stats(g)}
                       </div>
                     </button>
@@ -909,7 +922,7 @@ export default function Arcade() {
                 <strong>Make a game you can play with one key or tap.</strong>
                 {s.uploads && (
                   <p>
-                    Your game will appear on Discover.{" "}
+                    Players can find your game in Browse.{" "}
                     {!s.user && "Preview before you sign up."}
                   </p>
                 )}
@@ -1135,6 +1148,7 @@ export default function Arcade() {
                         options={studioFeatures}
                         onChange={setStudioFeatures}
                       />
+                      <DeviceLabel mobile />
                       <p className="fine">
                         Only publish work you can share. Your game file, handle
                         and comments will be public. Keep personal information
@@ -1189,6 +1203,19 @@ export default function Arcade() {
               </button>
             </div>
             <GameCredit game={game} />
+            <div className="deviceSummary">
+              <DeviceLabel mobile={!!game.mobile} />
+              {s.user === game.author &&
+              (game.uploaded || game.link) &&
+              !game.pick ? (
+                <DeviceSettings
+                  key={game.id}
+                  busy={busy}
+                  mobile={!!game.mobile}
+                  save={(mobile) => run("devices", { mobile })}
+                />
+              ) : null}
+            </div>
             {!!game.uploaded && (
               <small>
                 Community game. Never enter passwords or personal information in

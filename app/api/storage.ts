@@ -88,6 +88,11 @@ const tagPick =
   "INSERT INTO game_categories(game,category,slug) VALUES(?,?,?) ON CONFLICT DO NOTHING";
 const addCategory = "INSERT INTO game_categories(game,category) VALUES(?,?)";
 
+const deviceTable =
+  "CREATE TABLE IF NOT EXISTS game_devices(game INTEGER PRIMARY KEY, mobile INTEGER NOT NULL CHECK(mobile IN (0,1)))";
+const deviceVersion =
+  "CREATE TABLE IF NOT EXISTS bitcade_v7(version INTEGER PRIMARY KEY)";
+
 async function init() {
   if (hosted) {
     if (!process.env.DATABASE_URL) throw Error("Database unavailable");
@@ -101,10 +106,19 @@ async function init() {
     }));
     // New cold instances can skip all DDL once this version has been initialized.
     const [status] =
-      await pg`SELECT to_regclass('public.bitcade_v6') AS version`;
+      await pg`SELECT to_regclass('public.bitcade_v7') AS version`;
     if (status.version) return;
     await pg.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(371521)`;
+      if (
+        (await tx`SELECT to_regclass('public.bitcade_v7') AS version`)[0]
+          .version
+      )
+        return;
+      // The marker and any earlier upgrades commit together. A v6 catalog
+      // needs only the new table, without replaying the featured listings.
+      await tx.unsafe(deviceTable);
+      if (seed) await tx.unsafe(deviceVersion);
       if (
         (await tx`SELECT to_regclass('public.bitcade_v6') AS version`)[0]
           .version
@@ -148,6 +162,7 @@ async function init() {
     mkdirSync(folder, { recursive: true });
     local = new DatabaseSync(folder + "/arcade.sqlite");
     local.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;" + schema);
+    local.exec(deviceTable);
     for (const row of local.prepare(oldStarter).all()) {
       if (isOriginalOrbit(String(row.html)))
         local.prepare(enableStarter).run(row.id);
@@ -186,6 +201,7 @@ async function init() {
           }
           local.exec("CREATE TABLE bitcade_v6(version INTEGER PRIMARY KEY)");
         }
+        local.exec(deviceVersion);
         local.exec("COMMIT");
       } catch (error) {
         local.exec("ROLLBACK");
@@ -336,6 +352,7 @@ export async function publishGame(
   link: string,
   cover: string,
   category: Category | "",
+  mobile: boolean,
 ) {
   const insert =
     "INSERT INTO games(title,description,author,world,mode,speed,html) VALUES(?,?,?,?,?,?,?) RETURNING id";
@@ -352,6 +369,8 @@ export async function publishGame(
         await tx`INSERT INTO listings VALUES(${id},${link},${cover})`;
       if (category)
         await tx`INSERT INTO game_categories(game,category) VALUES(${id},${category})`;
+      if (game[6])
+        await tx`INSERT INTO game_devices VALUES(${id},${Number(mobile)})`;
       await tx`INSERT INTO releases VALUES(${id},${Date.now()},${kind})`;
       return id;
     });
@@ -368,6 +387,11 @@ export async function publishGame(
     if (link || cover)
       db.prepare("INSERT INTO listings VALUES(?,?,?)").run(id, link, cover);
     if (category) db.prepare(addCategory).run(id, category);
+    if (game[6])
+      db.prepare("INSERT INTO game_devices VALUES(?,?)").run(
+        id,
+        Number(mobile),
+      );
     db.prepare("INSERT INTO releases VALUES(?,?,?)").run(id, Date.now(), kind);
     db.exec("COMMIT");
     return id;
