@@ -3,8 +3,12 @@ import { mkdirSync } from "node:fs";
 import postgres from "postgres";
 import { isOriginalOrbit } from "./orbit";
 import type { Options } from "../competition";
-import picks from "../picks.json";
-import { pickForLink, type Category } from "../collection";
+import {
+  picks,
+  pickForLink,
+  type Category,
+  type Featured,
+} from "../collection";
 import { worlds, starters } from "../games";
 
 export const hosted =
@@ -78,7 +82,7 @@ function matches(rows: Iterable<{ game: unknown; link: unknown }>) {
 }
 const insertPick = `INSERT INTO games(title,description,author,world,mode,speed,html)
  SELECT ?,?,'bitcade',1,0,2,? WHERE NOT EXISTS (SELECT 1 FROM game_categories WHERE slug=?) RETURNING id`;
-const pickParams = (p: (typeof picks)[number]) => [
+const pickParams = (p: Featured) => [
   p.title,
   p.description + " By " + p.maker + ".",
   linkStub,
@@ -92,6 +96,54 @@ const deviceTable =
   "CREATE TABLE IF NOT EXISTS game_devices(game INTEGER PRIMARY KEY, mobile INTEGER NOT NULL CHECK(mobile IN (0,1)))";
 const deviceVersion =
   "CREATE TABLE IF NOT EXISTS bitcade_v7(version INTEGER PRIMARY KEY)";
+// v8 adds the second batch of featured picks to a catalog seeded earlier.
+// Each batch is added once, so moderators can still remove a pick for good.
+const batch = 2;
+const batchVersion =
+  "CREATE TABLE IF NOT EXISTS bitcade_v8(version INTEGER PRIMARY KEY)";
+const latestBatch = picks.filter((p) => p.batch === batch);
+
+// Insert or credit each pick. Later entries get lower IDs, so the first
+// entries in picks.json lead the featured feed.
+async function seedPostgres(tx: postgres.TransactionSql, list: Featured[]) {
+  // A restored table may contain explicit IDs beyond its next generated
+  // value. Serialize with old publishers and never move the sequence back.
+  await tx`LOCK TABLE games IN SHARE ROW EXCLUSIVE MODE`;
+  await tx`SELECT setval(pg_get_serial_sequence('games','id'),
+    GREATEST(MAX(id)::bigint+1,nextval(pg_get_serial_sequence('games','id'))),false) FROM games`;
+  const known = matches(
+    await tx.unsafe<{ game: number; link: string }[]>(priorLinks),
+  );
+  let index = 0;
+  const add = insertPick.replace(/\?/g, () => "$" + ++index);
+  for (const pick of [...list].reverse()) {
+    let id = known.get(pick.slug);
+    if (id === undefined) {
+      const [row] = await tx.unsafe(add, pickParams(pick));
+      if (!row) continue;
+      id = Number(row.id);
+      await tx`INSERT INTO listings VALUES(${id},${pick.link},'')`;
+    }
+    await tx`INSERT INTO game_categories VALUES(${id},${pick.category},${pick.slug}) ON CONFLICT DO NOTHING`;
+  }
+}
+function seedLocal(db: DatabaseSync, list: Featured[]) {
+  const known = matches(
+    db.prepare(priorLinks).all() as { game: number; link: string }[],
+  );
+  const add = db.prepare(insertPick);
+  const tag = db.prepare(tagPick);
+  for (const pick of [...list].reverse()) {
+    let id = known.get(pick.slug);
+    if (id === undefined) {
+      const row = add.get(...pickParams(pick));
+      if (!row) continue;
+      id = Number(row.id);
+      db.prepare("INSERT INTO listings VALUES(?,?,'')").run(id, pick.link);
+    }
+    tag.run(id, pick.category, pick.slug);
+  }
+}
 
 async function init() {
   if (hosted) {
@@ -106,24 +158,29 @@ async function init() {
     }));
     // New cold instances can skip all DDL once this version has been initialized.
     const [status] =
-      await pg`SELECT to_regclass('public.bitcade_v7') AS version`;
+      await pg`SELECT to_regclass('public.bitcade_v8') AS version`;
     if (status.version) return;
     await pg.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(371521)`;
       if (
-        (await tx`SELECT to_regclass('public.bitcade_v7') AS version`)[0]
+        (await tx`SELECT to_regclass('public.bitcade_v8') AS version`)[0]
           .version
       )
         return;
-      // The marker and any earlier upgrades commit together. A v6 catalog
-      // needs only the new table, without replaying the featured listings.
+      // The markers and any earlier upgrades commit together. A v6 catalog
+      // needs only the new table and the latest batch of featured listings.
       await tx.unsafe(deviceTable);
-      if (seed) await tx.unsafe(deviceVersion);
+      if (seed) {
+        await tx.unsafe(deviceVersion);
+        await tx.unsafe(batchVersion);
+      }
       if (
         (await tx`SELECT to_regclass('public.bitcade_v6') AS version`)[0]
           .version
-      )
+      ) {
+        if (seed) await seedPostgres(tx, latestBatch);
         return;
+      }
       await tx.unsafe(schema).simple();
       for (const [i, title] of worlds.entries())
         await tx`INSERT INTO games VALUES(${i + 1},${title},${starters[i]},'bitcade',${i},${[0, 1, 2, 1, 2, 0][i]},2,'') ON CONFLICT DO NOTHING`;
@@ -134,26 +191,7 @@ async function init() {
       await tx`CREATE TABLE IF NOT EXISTS bitcade_v4(version INTEGER PRIMARY KEY)`;
       await tx`CREATE TABLE IF NOT EXISTS bitcade_v5(version INTEGER PRIMARY KEY)`;
       if (seed) {
-        // A restored table may contain explicit IDs beyond its next generated
-        // value. Serialize with old publishers and never move the sequence back.
-        await tx`LOCK TABLE games IN SHARE ROW EXCLUSIVE MODE`;
-        await tx`SELECT setval(pg_get_serial_sequence('games','id'),
-          GREATEST(MAX(id)::bigint+1,nextval(pg_get_serial_sequence('games','id'))),false) FROM games`;
-        const known = matches(
-          await tx.unsafe<{ game: number; link: string }[]>(priorLinks),
-        );
-        let index = 0;
-        const add = insertPick.replace(/\?/g, () => "$" + ++index);
-        for (const pick of [...picks].reverse()) {
-          let id = known.get(pick.slug);
-          if (id === undefined) {
-            const [row] = await tx.unsafe(add, pickParams(pick));
-            if (!row) continue;
-            id = Number(row.id);
-            await tx`INSERT INTO listings VALUES(${id},${pick.link},'')`;
-          }
-          await tx`INSERT INTO game_categories VALUES(${id},${pick.category},${pick.slug}) ON CONFLICT DO NOTHING`;
-        }
+        await seedPostgres(tx, picks);
         await tx`CREATE TABLE IF NOT EXISTS bitcade_v6(version INTEGER PRIMARY KEY)`;
       }
     });
@@ -175,31 +213,20 @@ async function init() {
     if (seed) {
       local.exec("BEGIN IMMEDIATE");
       try {
-        if (
-          !local
+        const has = (name: string) =>
+          local!
             .prepare(
-              "SELECT 1 FROM sqlite_master WHERE type='table' AND name='bitcade_v6'",
+              "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
             )
-            .get()
-        ) {
-          const known = matches(
-            local.prepare(priorLinks).all() as { game: number; link: string }[],
-          );
-          const add = local.prepare(insertPick);
-          const tag = local.prepare(tagPick);
-          for (const pick of [...picks].reverse()) {
-            let id = known.get(pick.slug);
-            if (id === undefined) {
-              const row = add.get(...pickParams(pick));
-              if (!row) continue;
-              id = Number(row.id);
-              local
-                .prepare("INSERT INTO listings VALUES(?,?,'')")
-                .run(id, pick.link);
-            }
-            tag.run(id, pick.category, pick.slug);
-          }
+            .get(name);
+        const fresh = !has("bitcade_v6");
+        if (fresh) {
+          seedLocal(local, picks);
           local.exec("CREATE TABLE bitcade_v6(version INTEGER PRIMARY KEY)");
+        }
+        if (!has("bitcade_v8")) {
+          if (!fresh) seedLocal(local, latestBatch);
+          local.exec(batchVersion);
         }
         local.exec(deviceVersion);
         local.exec("COMMIT");

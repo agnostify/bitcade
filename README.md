@@ -14,6 +14,8 @@ Discover (For You) only shows games that work on desktop and mobile. Test touch 
 
 The [featured projects](app/picks.json) open on their creators’ sites. Their code licenses apply to the linked projects. See [cover credits](public/picks/credits.txt) for the six project screenshots and their license notices.
 
+The newest featured games were built mostly with AI models and released in December 2026. Each credits the maker and the tools they named. Most have no public code license, so Slopcade links to the maker’s site and uses original illustrated covers. CRITTERZ by OpenAI is a 1.8 GB download for Mac or Windows. The others play in a browser. Existing databases add this batch once, so a moderator can still remove a game for good.
+
 ## Run locally
 
 Use Node.js 22.13 or newer and npm. From the repository root, run

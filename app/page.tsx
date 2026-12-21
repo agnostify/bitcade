@@ -61,29 +61,39 @@ function GameCredit({ game }: { game: Game }) {
         {byline(game)} · {game.description}
       </p>
     );
-  const repo = "https://github.com/" + item.repo;
+  const repo = item.repo && "https://github.com/" + item.repo;
   return (
     <div className="credit">
       <p>{item.description}</p>
+      {item.madeWith && <small>Made with {item.madeWith}</small>}
       {game.author !== "bitcade" && <small>Listed by @{game.author}</small>}
       <div>
         <a
-          href={"https://github.com/" + item.repo.split("/")[0]}
+          href={
+            item.site ||
+            (repo
+              ? "https://github.com/" + item.repo!.split("/")[0]
+              : item.link)
+          }
           target="_blank"
           rel="noopener noreferrer"
         >
           {byline(game)} <ArrowUpRight />
         </a>
-        <a href={repo} target="_blank" rel="noopener noreferrer">
-          <CodeXml /> Source code
-        </a>
-        <a
-          href={repo + "/blob/HEAD/" + item.licenseFile}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {item.license} code license
-        </a>
+        {repo && (
+          <a href={repo} target="_blank" rel="noopener noreferrer">
+            <CodeXml /> Source code
+          </a>
+        )}
+        {repo && (
+          <a
+            href={repo + "/blob/HEAD/" + item.licenseFile}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {item.license} code license
+          </a>
+        )}
         {!item.cover.endsWith(".svg") && (
           <a
             href="/picks/credits.txt"
@@ -343,6 +353,8 @@ export default function Arcade() {
       byline(g) +
       " " +
       (credit(g)?.repo || "") +
+      " " +
+      (credit(g)?.madeWith || "") +
       " " +
       categoryName(g) +
       " " +
