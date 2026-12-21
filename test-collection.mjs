@@ -562,17 +562,41 @@ try {
       local.prepare(`DELETE FROM ${table} WHERE game=?`).run(id);
   for (const id of gone) local.prepare("DELETE FROM games WHERE id=?").run(id);
   local.exec("DROP TABLE bitcade_v8");
+  // A member already listed one of the new games with their own category.
+  const [listed] = batch;
+  const other = listed.category === "arcade" ? "worlds" : "arcade";
+  const member = local
+    .prepare(
+      "INSERT INTO games(title,description,author,world,mode,speed,html) VALUES('Mine','Shared early','member',1,0,2,'<p>Link</p>') RETURNING id",
+    )
+    .get().id;
+  local.prepare("INSERT INTO listings VALUES(?,?,'')").run(member, listed.link);
+  local
+    .prepare("INSERT INTO game_categories VALUES(?,?,NULL)")
+    .run(member, other);
   const highest = local.prepare("SELECT MAX(id) AS n FROM games").get().n;
   const topped = await start();
   for (const p of batch) {
     const g = topped.games.find((g) => g.pick === p.slug);
-    assert.ok(g.id > highest, p.slug);
+    if (p === listed) {
+      assert.deepEqual([g.id, g.author, g.category], [member, "member", other]);
+      assert.equal(g.title, p.title);
+    } else assert.ok(g.id > highest, p.slug);
     assert.equal(g.link, p.link);
   }
   assert.ok(!topped.games.some((g) => g.pick === "room" || g.pick === "storm"));
   assert.equal(topped.games.length, restored.games.length - 1);
   await stop();
   assert.deepEqual((await start()).games, topped.games);
+  // After v8, a removed second-batch pick stays removed.
+  await stop();
+  const removed = topped.games.find((g) => g.pick === batch[1].slug).id;
+  for (const table of ["listings", "game_categories"])
+    local.prepare(`DELETE FROM ${table} WHERE game=?`).run(removed);
+  local.prepare("DELETE FROM games WHERE id=?").run(removed);
+  const after = await start();
+  assert.ok(!after.games.some((g) => g.pick === batch[1].slug));
+  assert.equal(after.games.length, topped.games.length - 1);
   const limited = await start(false, true);
   assert.ok(limited.games.every((g) => !g.pick && !g.link && !g.uploaded));
   console.log(

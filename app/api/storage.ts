@@ -88,8 +88,12 @@ const pickParams = (p: Featured) => [
   linkStub,
   p.slug,
 ];
-const tagPick =
-  "INSERT INTO game_categories(game,category,slug) VALUES(?,?,?) ON CONFLICT DO NOTHING";
+// A matching community listing may already have a category without a slug.
+// Keep its owner and category, add the credit, and never reuse a slug.
+const tagPick = `INSERT INTO game_categories(game,category,slug)
+ SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM game_categories WHERE slug=?)
+ ON CONFLICT(game) DO UPDATE SET slug=excluded.slug WHERE game_categories.slug IS NULL`;
+const tagParams = (id: number, p: Featured) => [id, p.category, p.slug, p.slug];
 const addCategory = "INSERT INTO game_categories(game,category) VALUES(?,?)";
 
 const deviceTable =
@@ -116,6 +120,8 @@ async function seedPostgres(tx: postgres.TransactionSql, list: Featured[]) {
   );
   let index = 0;
   const add = insertPick.replace(/\?/g, () => "$" + ++index);
+  index = 0;
+  const tag = tagPick.replace(/\?/g, () => "$" + ++index);
   for (const pick of [...list].reverse()) {
     let id = known.get(pick.slug);
     if (id === undefined) {
@@ -124,7 +130,7 @@ async function seedPostgres(tx: postgres.TransactionSql, list: Featured[]) {
       id = Number(row.id);
       await tx`INSERT INTO listings VALUES(${id},${pick.link},'')`;
     }
-    await tx`INSERT INTO game_categories VALUES(${id},${pick.category},${pick.slug}) ON CONFLICT DO NOTHING`;
+    await tx.unsafe(tag, tagParams(id, pick));
   }
 }
 function seedLocal(db: DatabaseSync, list: Featured[]) {
@@ -141,7 +147,7 @@ function seedLocal(db: DatabaseSync, list: Featured[]) {
       id = Number(row.id);
       db.prepare("INSERT INTO listings VALUES(?,?,'')").run(id, pick.link);
     }
-    tag.run(id, pick.category, pick.slug);
+    tag.run(...tagParams(id, pick));
   }
 }
 
