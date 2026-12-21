@@ -10,12 +10,29 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { chromium, expect } from "@playwright/test";
 
 const picks = JSON.parse(readFileSync("app/picks.json"));
-for (const key of ["slug", "link", "repo"])
-  assert.equal(new Set(picks.map((p) => p[key])).size, picks.length);
+const open = picks.filter((p) => p.repo);
+for (const [key, list] of [
+  ["slug", picks],
+  ["link", picks],
+  ["repo", open],
+])
+  assert.equal(new Set(list.map((p) => p[key])).size, list.length);
+// The second batch lists AI-made games. It is added once to older catalogs.
+const batch = picks.filter((p) => p.batch === 2);
+assert.ok(batch.length);
 for (const p of picks) {
   assert.ok(["arcade", "immersive", "worlds"].includes(p.category));
   assert.match(p.link, /^https:\/\//);
-  assert.match(p.repo, /^[\w-]+\/[\w.-]+$/);
+  assert.ok(p.batch === undefined || p.batch === 2);
+  if (p.repo) {
+    assert.match(p.repo, /^[\w-]+\/[\w.-]+$/);
+    assert.ok(p.license && p.licenseFile);
+  } else {
+    // Without a code license, credit the maker's page and use original art.
+    assert.match(p.site, /^https:\/\//);
+    assert.ok(p.madeWith);
+    assert.ok(p.cover.endsWith(".svg"));
+  }
   assert.match(p.slug, /^[a-z0-9-]+$/);
   assert.ok(readFileSync("public/picks/" + p.cover).length);
   if (!p.cover.endsWith(".svg"))
@@ -131,7 +148,7 @@ try {
   assert.equal((await query("SELECT * FROM releases")).length, 0);
   assert.ok((await query("SELECT to_regclass('public.bitcade_v6') AS v"))[0].v);
   await stop();
-  await pg.exec(`DROP TABLE bitcade_v7; DROP TABLE game_devices;
+  await pg.exec(`DROP TABLE bitcade_v8; DROP TABLE bitcade_v7; DROP TABLE game_devices;
     INSERT INTO scores VALUES(7,'player',62,1,62);
     INSERT INTO hidden VALUES(7,0);`);
   const upgraded = await start(true);
@@ -144,8 +161,34 @@ try {
   assert.equal(await total(), 8 + picks.length - 1);
   assert.equal((await editorial()).find((g) => g.id === 8).author, "author");
   await stop();
+  // A deployed v7 catalog has only the first batch. Add the second batch once.
+  const slugs = batch.map((p) => "'" + p.slug + "'").join(",");
+  const drop = (extra = "") =>
+    `CREATE TEMP TABLE gone AS SELECT game FROM game_categories WHERE slug IN (${slugs}${extra});
+     DELETE FROM listings WHERE game IN (SELECT game FROM gone);
+     DELETE FROM games WHERE id IN (SELECT game FROM gone);
+     DELETE FROM game_categories WHERE game IN (SELECT game FROM gone);
+     DROP TABLE gone; DROP TABLE bitcade_v8;`;
+  const before = Number((await query("SELECT MAX(id) AS n FROM games"))[0].n);
+  await pg.exec(drop());
+  assert.equal(await total(), 8 + picks.length - 1 - batch.length);
+  await start(true);
+  assert.equal(await total(), 8 + picks.length - 1);
+  const toppedUp = await editorial();
+  for (const p of batch) {
+    const g = toppedUp.find((g) => g.slug === p.slug);
+    assert.ok(g.id > before, p.slug);
+    assert.equal(g.category, p.category);
+    assert.equal(g.link, p.link);
+    assert.equal(g.author, "bitcade");
+  }
+  assert.ok((await query("SELECT to_regclass('public.bitcade_v8') AS v"))[0].v);
+  await stop();
+  await start(true);
+  assert.equal(await total(), 8 + picks.length - 1);
+  await stop();
   await pg.exec(
-    "ALTER TABLE games ALTER COLUMN id RESTART WITH 90; DROP TABLE bitcade_v7; DROP TABLE bitcade_v6",
+    "ALTER TABLE games ALTER COLUMN id RESTART WITH 90; DROP TABLE bitcade_v8; DROP TABLE bitcade_v7; DROP TABLE bitcade_v6",
   );
   await start(true);
   assert.equal(await total(), 8 + picks.length - 1);
@@ -192,11 +235,19 @@ try {
   }
   assert.equal(local.prepare("SELECT COUNT(*) AS n FROM releases").get().n, 0);
   await stop();
-  local.exec("DROP TABLE bitcade_v7; DROP TABLE game_devices;");
+  local.exec(
+    "DROP TABLE bitcade_v8; DROP TABLE bitcade_v7; DROP TABLE game_devices;",
+  );
   assert.deepEqual((await start()).games, initial.games);
   await stop();
   local.exec("DROP TABLE bitcade_v6; DROP TABLE bitcade_v7");
   assert.equal((await start()).games.length, initial.games.length);
+  // The first mobile pick leads Discover. City reuses the member's older ID.
+  const lead = initial.games.find((g) => g.pick && g.mobile && g.id !== 9);
+  assert.equal(
+    lead.pick,
+    picks.find((p) => p.mobile && p.slug !== "city").slug,
+  );
   const storm = initial.games.find((g) => g.pick === "storm");
   const id = storm.id;
   assert.equal((await fetch(root + "/api/game?id=" + id)).status, 404);
@@ -215,9 +266,9 @@ try {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const title = page.locator(".gameCaption h1");
   await page.goto(root);
-  await expect(title).toHaveText(storm.title);
+  await expect(title).toHaveText(lead.title);
   await expect(page.locator(".reel:not([inert]) .maker")).toHaveText(
-    "By " + picks[0].maker,
+    "By " + picks.find((p) => p.slug === lead.pick).maker,
   );
   await expect(page.locator(".reel")).toHaveCount(
     initial.games.filter((g) => g.mobile).length,
@@ -227,10 +278,7 @@ try {
   await expect(page.locator(".reel").nth(1).locator(".cardTitle")).toHaveText(
     "Old title",
   );
-  await expect(page.locator(".openOffsite")).toHaveAttribute(
-    "href",
-    storm.link,
-  );
+  await expect(page.locator(".openOffsite")).toHaveAttribute("href", lead.link);
   await expect(page.locator(".openOffsite")).toHaveAttribute(
     "target",
     "_blank",
@@ -293,7 +341,7 @@ try {
     "background-image",
     /picks/,
   );
-  await expect(title).toHaveText(storm.title);
+  await expect(title).toHaveText(lead.title);
   await expect(page.locator(".feedActions")).toHaveCount(1);
   await expect(page.locator("iframe,canvas")).toHaveCount(0);
   await reels.evaluate((el) => {
@@ -343,9 +391,21 @@ try {
       "href",
       pick.link,
     );
-    await expect(
-      page.getByText("Source code", { exact: true }),
-    ).toHaveAttribute("href", "https://github.com/" + pick.repo);
+    if (pick.repo)
+      await expect(
+        page.getByText("Source code", { exact: true }),
+      ).toHaveAttribute("href", "https://github.com/" + pick.repo);
+    else {
+      await expect(page.getByText("Source code", { exact: true })).toHaveCount(
+        0,
+      );
+      await expect(page.locator(".credit")).toContainText(
+        "Made with " + pick.madeWith,
+      );
+      await expect(
+        page.locator(".credit a").filter({ hasText: "By " + pick.maker }),
+      ).toHaveAttribute("href", pick.site);
+    }
     await expect(page.locator(".externalGame img")).toHaveJSProperty(
       "complete",
       true,
@@ -486,6 +546,57 @@ try {
       .get(storm.link).n,
     1,
   );
+  // An older catalog gets the second batch once. A pick a moderator deleted
+  // (room) is not restored, and the hidden Storm Passage stays hidden.
+  await stop();
+  const gone = local
+    .prepare(
+      `SELECT game FROM game_categories WHERE slug IN (${batch
+        .map(() => "?")
+        .join(",")},'room')`,
+    )
+    .all(...batch.map((p) => p.slug))
+    .map((r) => r.game);
+  for (const table of ["listings", "game_categories"])
+    for (const id of gone)
+      local.prepare(`DELETE FROM ${table} WHERE game=?`).run(id);
+  for (const id of gone) local.prepare("DELETE FROM games WHERE id=?").run(id);
+  local.exec("DROP TABLE bitcade_v8");
+  // A member already listed one of the new games with their own category.
+  const [listed] = batch;
+  const other = listed.category === "arcade" ? "worlds" : "arcade";
+  const member = local
+    .prepare(
+      "INSERT INTO games(title,description,author,world,mode,speed,html) VALUES('Mine','Shared early','member',1,0,2,'<p>Link</p>') RETURNING id",
+    )
+    .get().id;
+  local.prepare("INSERT INTO listings VALUES(?,?,'')").run(member, listed.link);
+  local
+    .prepare("INSERT INTO game_categories VALUES(?,?,NULL)")
+    .run(member, other);
+  const highest = local.prepare("SELECT MAX(id) AS n FROM games").get().n;
+  const topped = await start();
+  for (const p of batch) {
+    const g = topped.games.find((g) => g.pick === p.slug);
+    if (p === listed) {
+      assert.deepEqual([g.id, g.author, g.category], [member, "member", other]);
+      assert.equal(g.title, p.title);
+    } else assert.ok(g.id > highest, p.slug);
+    assert.equal(g.link, p.link);
+  }
+  assert.ok(!topped.games.some((g) => g.pick === "room" || g.pick === "storm"));
+  assert.equal(topped.games.length, restored.games.length - 1);
+  await stop();
+  assert.deepEqual((await start()).games, topped.games);
+  // After v8, a removed second-batch pick stays removed.
+  await stop();
+  const removed = topped.games.find((g) => g.pick === batch[1].slug).id;
+  for (const table of ["listings", "game_categories"])
+    local.prepare(`DELETE FROM ${table} WHERE game=?`).run(removed);
+  local.prepare("DELETE FROM games WHERE id=?").run(removed);
+  const after = await start();
+  assert.ok(!after.games.some((g) => g.pick === batch[1].slug));
+  assert.equal(after.games.length, topped.games.length - 1);
   const limited = await start(false, true);
   assert.ok(limited.games.every((g) => !g.pick && !g.link && !g.uploaded));
   console.log(

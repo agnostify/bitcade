@@ -1,5 +1,26 @@
 import type { Game } from "./games";
-import picks from "./picks.json";
+import list from "./picks.json";
+
+// Open-source picks credit a GitHub repository and its license. Closed
+// AI-made picks credit the maker's own page and the tools they named instead.
+export type Featured = {
+  slug: string;
+  mobile: boolean;
+  title: string;
+  category: Category;
+  maker: string;
+  description: string;
+  link: string;
+  cover: string;
+  // Added after the original catalog; existing databases receive it once.
+  batch?: number;
+  repo?: string;
+  license?: string;
+  licenseFile?: string;
+  site?: string;
+  madeWith?: string;
+};
+export const picks = list as Featured[];
 
 export const categories = {
   arcade: "Retro arcade",
