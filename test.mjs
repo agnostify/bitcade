@@ -163,7 +163,31 @@ try {
       });
   }
   const b = await account("player");
+  await b.route("**/api/popular", (route) =>
+    route.fulfill({
+      json: [
+        { path: "kodub.itch.io/polytrack", rank: 1 },
+        { path: "unreviewed.invalid", rank: 2 },
+        { path: "srpelo.itch.io/the-high-house", rank: 3 },
+      ],
+    }),
+  );
   await b.getByRole("link", { name: "Browse", exact: true }).click();
+  const chart = b.locator(".chartGrid a");
+  await expect(chart).toHaveCount(2);
+  await expect(chart.last()).toContainText("#3");
+  await expect(chart.first()).toHaveAttribute(
+    "href",
+    "https://kodub.itch.io/polytrack",
+  );
+  await expect(chart.first()).toHaveAttribute("rel", "noopener noreferrer");
+  await b.getByLabel("Touch controls only").check();
+  await expect(chart).toHaveCount(1);
+  await b.getByRole("button", { name: "Newest", exact: true }).click();
+  await expect(chart).toHaveCount(0);
+  await b.route("**/api/popular", (route) => route.fulfill({ status: 503 }));
+  await b.getByRole("button", { name: "Most popular" }).click();
+  await expect(b.getByText(/chart is unavailable/)).toBeVisible();
   await b.getByRole("button", { name: "Newest", exact: true }).click();
   await b.locator(".card").first().click();
   await b.getByText("Play now").click();

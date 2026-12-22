@@ -37,6 +37,7 @@ import {
   gameLabel,
 } from "./games";
 import { arcadeFetch } from "./load.mjs";
+import { Popular } from "./Popular";
 import { GameFeed } from "./GameFeed";
 import { UploadGame } from "./UploadGame";
 import { Arena } from "./Arena";
@@ -835,10 +836,11 @@ export default function Arcade() {
                   </button>
                 </div>
                 <div className="tabs">
-                  {["Trending", "Newest", "Most liked"].map((t, i) => (
+                  {["Most popular", "Newest", "Most liked"].map((t, i) => (
                     <button
                       key={t}
                       className={sort === i ? "selected" : ""}
+                      aria-pressed={sort === i}
                       onClick={() => sortBy(i)}
                     >
                       {i === 0 ? <Flame /> : i === 1 ? <Clock3 /> : <Heart />}
@@ -846,6 +848,10 @@ export default function Arcade() {
                     </button>
                   ))}
                 </div>
+                {sort === 0 && <Popular filter={filter} query={q} />}
+                {sort === 0 && list.length > 0 && (
+                  <h3 className="localTitle">On Slopcade</h3>
+                )}
                 <div className="cards">
                   {list.map((g) => (
                     <button className="card" key={g.id} onClick={() => open(g)}>
@@ -870,7 +876,7 @@ export default function Arcade() {
                 </div>
                 {!list.length && (
                   <p>
-                    No matches.{" "}
+                    No matches on Slopcade.{" "}
                     {q ? (
                       <button onClick={() => search("")}>Clear search</button>
                     ) : (
