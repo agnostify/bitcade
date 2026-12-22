@@ -45,21 +45,27 @@ export function Popular({
   const [expanded, expand] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
     const load = async () => {
+      let next = 60000;
       try {
         const r = await fetch("/api/popular", { signal: controller.signal });
         if (!r.ok) throw Error();
         const data = await r.json();
-        setRows(Array.isArray(data) ? data : []);
+        if (!Array.isArray(data) || !data.length) throw Error();
+        setRows(data);
+        next = 3600000;
       } catch {
+        // Avoid presenting stale placements as current during an outage.
         if (!controller.signal.aborted) setRows([]);
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(load, next);
       }
     };
     void load();
-    const interval = setInterval(load, 3600000);
     return () => {
       controller.abort();
-      clearInterval(interval);
+      clearTimeout(timer);
     };
   }, []);
   const matches = rows?.flatMap(({ path, rank }) => {
@@ -75,12 +81,10 @@ export function Popular({
       return [];
     return [{ ...game, rank, Icon: icons[game.genre] || Gamepad2 }];
   });
-  if (!matches) return <p role="status">Checking the itch.io chart…</p>;
+  if (!matches) return <p role="status">Loading itch.io chart…</p>;
   if (!matches.length)
     return !rows?.length && !query && !filter ? (
-      <p role="status">
-        The itch.io chart is unavailable. Browse Slopcade below.
-      </p>
+      <p role="status">itch.io chart is unavailable. Browse Slopcade below.</p>
     ) : null;
   const visible = touchOnly ? matches.filter((game) => game.touch) : matches;
   return (
@@ -91,9 +95,7 @@ export function Popular({
           Full chart <ArrowUpRight />
         </a>
       </div>
-      <p>
-        Our picks keep their rank on the free web arcade chart. Play on itch.io.
-      </p>
+      <p>Selected free arcade games, ranked by itch.io. Open there to play.</p>
       <label>
         <input
           type="checkbox"

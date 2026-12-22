@@ -24,7 +24,9 @@ async function readChart() {
     }
     xml += decoder.decode(value, { stream: true });
   }
-  return ranks(xml + decoder.decode());
+  const rows = ranks(xml + decoder.decode());
+  if (!rows.length) throw Error();
+  return rows;
 }
 
 // Collapse concurrent requests, including cache misses on a busy instance.

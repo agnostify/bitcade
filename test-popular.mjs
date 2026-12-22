@@ -56,6 +56,7 @@ test("preserves source rank and returns only reviewed browser games", () => {
 
 test("drops malformed, duplicate and unrelated rankings", () => {
   const row = entry(first.path);
+  assert.equal(ranks(feed(row).replace("</rss>", "\n</rss>")).length, 1);
   for (const xml of [
     "",
     feed(row, row),

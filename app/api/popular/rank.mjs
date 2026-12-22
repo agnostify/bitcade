@@ -8,7 +8,7 @@ export function ranks(xml) {
     .replace(/<!--[\s\S]*?-->/g, "");
   if (
     !feed.includes("<link>" + source + "</link>") ||
-    !feed.trimEnd().endsWith("</channel></rss>")
+    !/<\/channel>\s*<\/rss>\s*$/.test(feed)
   )
     return [];
   const items = feed.split("<item>").slice(1);
