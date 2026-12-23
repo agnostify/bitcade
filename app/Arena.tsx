@@ -31,6 +31,9 @@ type Props = {
   children?: ReactNode;
 };
 
+/** Setup replaces the game above the button that opened it, so the keyboard goes there. */
+const focusOn = (el: HTMLElement | null) => el?.focus();
+
 export function Arena({
   game,
   user,
@@ -105,7 +108,9 @@ export function Arena({
           />
         ) : panel && !!game.duels ? (
           <div className="roomPanel">
-            <h3>60-second duel</h3>
+            <h3 tabIndex={-1} ref={invite ? undefined : focusOn}>
+              60-second duel
+            </h3>
             <p>Take as many runs as you like. Highest single score wins.</p>
             {!user && <small>Both players need a free account.</small>}
             <form

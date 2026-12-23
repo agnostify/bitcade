@@ -1697,7 +1697,9 @@ nav a.create[href="/remove"] {
 /* The maker's name is never cut: the device label drops under it, and a long name takes a second line. */
 .cardFoot .by {
   flex: 1 1 auto;
+  min-width: 0;
   overflow: visible;
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 /* The usual case is two small pictures; only a limit is spelled out. Screen readers hear both. */

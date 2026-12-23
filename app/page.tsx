@@ -725,12 +725,21 @@ export default function Arcade() {
           <ChevronRight className="go" aria-hidden />
         </button>
       ))}
-      {full && !played.length && (
+      {full && !played.length && !loading && !error && (
         <div className="noPlays">
           <p>No plays counted this week yet.</p>
           {unplayed[0] && (
             <button className="primary" onClick={() => open(unplayed[0])}>
-              <Play fill="currentColor" /> Play {unplayed[0].title}
+              {unplayed[0].link ? (
+                <>
+                  <ArrowUpRight /> View
+                </>
+              ) : (
+                <>
+                  <Play fill="currentColor" /> Play
+                </>
+              )}{" "}
+              {unplayed[0].title}
             </button>
           )}
         </div>
@@ -787,12 +796,6 @@ export default function Arcade() {
           />
         ) : null}
       </div>
-      {!!game.uploaded && (
-        <small>
-          Community game. Never enter passwords or personal information in the
-          player.
-        </small>
-      )}
       {!!game.jam && !s.paused && (
         <a className="jamLink" href="#Jam">
           <Gamepad2 />
@@ -1028,7 +1031,7 @@ export default function Arcade() {
         ) : page === "Leaderboard" ? (
           <div className="boardPage">
             {board(true)}
-            {unplayed.length > 0 && (
+            {unplayed.length > 0 && !loading && !error && (
               <section>
                 <h3>
                   {played.length ? "Not played this week" : "Pick a game"}
@@ -1403,6 +1406,13 @@ export default function Arcade() {
             <h2 tabIndex={-1} id="publishedGame">
               {game.title}
             </h2>
+            {/* Read before the game starts, not after it. */}
+            {!!game.uploaded && (
+              <small className="communityNotice">
+                Community game. Never enter passwords or personal information in
+                the player.
+              </small>
+            )}
             {game.link ? (
               <div className="gameLead">
                 <div>
