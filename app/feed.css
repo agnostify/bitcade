@@ -144,6 +144,8 @@ body:has(.feedPage) {
   background-position: 76% center;
 }
 .stage {
+  --stage-x: clamp(20px, 4vw, 56px);
+  --stage-y: clamp(16px, 3.4vw, 48px);
   position: absolute;
   inset: 0;
   display: grid;
@@ -164,9 +166,9 @@ body:has(.feedPage) {
 }
 .gameCaption {
   position: absolute;
-  left: clamp(22px, 4vw, 56px);
+  left: var(--stage-x);
   right: 190px;
-  bottom: clamp(24px, 4vw, 48px);
+  bottom: calc(var(--stage-y) + 72px);
   pointer-events: none;
   overflow-wrap: anywhere;
 }
@@ -180,7 +182,7 @@ body:has(.feedPage) {
   margin: 0;
   color: #fff;
   font:
-    700 clamp(36px, 4.8vw, 72px)/1.05 "Space Grotesk",
+    700 clamp(36px, 4vw, 56px)/1.05 "Space Grotesk",
     sans-serif;
   letter-spacing: -0.015em;
   display: -webkit-box;
@@ -196,6 +198,7 @@ body:has(.feedPage) {
   color: #ecebf4;
   margin: 10px 0 0;
   max-width: 54ch;
+  text-wrap: pretty;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -251,6 +254,21 @@ body:has(.feedPage) {
   transition:
     transform 0.18s var(--ease-out),
     background 0.18s;
+}
+/* The action sits under the title, clear of the artwork. */
+.stageCta {
+  position: absolute;
+  left: var(--stage-x);
+  bottom: var(--stage-y);
+}
+.stage > .stageCta:not(.openOffsite) {
+  height: 52px;
+  font-size: 18px;
+  padding: 0 28px;
+}
+/* A swipe shows the next card before it becomes the live one. */
+.stageCta[data-label]::before {
+  content: attr(data-label);
 }
 .openOffsite {
   pointer-events: auto;
@@ -652,9 +670,7 @@ body:has(.feedPage) {
     height: 44px;
   }
   .gameCaption {
-    left: 20px;
     right: 88px;
-    bottom: 24px;
   }
   .gameCaption > div {
     gap: 4px;
@@ -848,9 +864,18 @@ body:has(.feedPage) {
     bottom: 6px;
     right: 4px;
   }
+  .stage {
+    --stage-x: 16px;
+    --stage-y: 8px;
+  }
+  .stageCta,
+  .stage > .stageCta:not(.openOffsite),
+  .startRun .primary {
+    height: 44px;
+    font-size: 16px;
+  }
   .gameCaption {
-    bottom: 10px;
-    left: 16px;
+    bottom: 58px;
   }
   .gameCaption .cardTitle {
     font-size: 24px;
@@ -925,7 +950,12 @@ body:has(.feedPage) {
   background: #263521;
   color: var(--lime);
 }
+.categories [aria-pressed="true"],
+.tabs [aria-pressed="true"] {
+  outline: none;
+}
 .categories button:focus-visible,
+.tabs button:focus-visible,
 .picked .maker:focus-visible,
 .credit a:focus-visible {
   outline: 2px solid var(--lime);
@@ -1002,9 +1032,6 @@ body:has(.feedPage) {
   line-height: 1.35;
   color: #d9dae2;
 }
-.stage:has(.picked) .openOffsite {
-  margin-bottom: min(18vh, 126px);
-}
 @media (max-width: 800px) {
   .picked > div {
     gap: 0;
@@ -1027,17 +1054,12 @@ body:has(.feedPage) {
   .picked .cardTitle {
     font-size: clamp(24px, 4vh, 32px);
   }
-  .picked {
-    bottom: 16px;
-  }
 }
 @media (max-height: 550px) {
   .feedPage .categories {
     height: 46px;
   }
   .picked {
-    bottom: 5px;
-    left: 14px;
     right: 72px;
   }
   .picked > div {
@@ -1052,10 +1074,6 @@ body:has(.feedPage) {
   .picked .cardTitle {
     font-size: 20px;
   }
-  .stage:has(.picked) .openOffsite {
-    margin-bottom: 78px;
-    height: 44px;
-  }
 }
 @media (max-width: 360px) {
   .categories {
@@ -1068,11 +1086,6 @@ body:has(.feedPage) {
 
 .credit > p {
   max-width: 66ch;
-}
-@media (max-width: 360px) and (min-height: 551px) {
-  .stage:has(.picked) .openOffsite {
-    margin-bottom: calc(18vh + 40px);
-  }
 }
 
 /* On short phones, share the bottom row with Next so the action rail fits. */
@@ -1103,5 +1116,288 @@ body:has(.feedPage) {
   }
   .feedActions button {
     height: 44px;
+  }
+}
+
+/* Browse: one filter row, then the chart, then our own games. */
+.columns {
+  margin-top: 0;
+}
+.browseFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 12px 0 28px;
+}
+.browseFilters .categories,
+.browseFilters .tabs {
+  margin: 0;
+}
+.browseFilters .tabs {
+  gap: 0;
+  padding: 4px;
+  background: #1b1b25;
+  border-radius: var(--r-pill);
+}
+.browseFilters .tabs button {
+  background: none;
+  min-height: 36px;
+}
+.browseFilters .tabs .selected {
+  background: #32343f;
+  color: #fff;
+}
+.localTitle {
+  margin-top: 32px;
+}
+.cards .by {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Game page: the player leads, the details follow. */
+.gamePage.narrow {
+  max-width: 960px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.gamePage .gameTop {
+  margin: 0;
+  flex-wrap: nowrap;
+  font-size: 15px;
+}
+.gamePage .gameTop > * {
+  color: var(--muted);
+}
+.gamePage > h2 {
+  font-size: clamp(28px, 4vw, 44px);
+  line-height: 1.1;
+  margin: 8px 0 0;
+}
+.gamePage .externalGame {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 20px;
+  margin: 16px 0;
+  text-align: left;
+}
+.gamePage .externalGame p {
+  order: 1;
+  flex: 1 1 240px;
+  margin: 0;
+}
+.gamePage .externalGame .primary,
+.gamePage .launch .primary {
+  height: 52px;
+  padding: 0 28px;
+  font-size: 18px;
+}
+.gamePage .gameStats {
+  justify-content: flex-start;
+  gap: 8px 20px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.gamePage .gameStats button {
+  color: inherit;
+}
+.gamePage .gameStats button:first-child {
+  background: #24262e;
+  color: #fff;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+}
+.gamePage .gameStats button:first-child.active {
+  color: var(--lime);
+}
+.gamePage .gameStats button:last-child:not(:first-child) {
+  margin-left: auto;
+}
+nav a.create[href="/remove"] {
+  color: var(--muted);
+}
+
+/* Phones get a tab bar, so the top row only holds the logo and account. */
+@media (max-width: 800px) and (min-height: 551px) {
+  :root {
+    --bar: 56px;
+    --tabs: calc(56px + env(safe-area-inset-bottom));
+  }
+  body {
+    padding-bottom: var(--tabs);
+  }
+  .feedPage {
+    height: calc(100vh - var(--bar) - var(--tabs));
+    height: calc(100dvh - var(--bar) - var(--tabs));
+  }
+  .feedHeader nav,
+  header:not(.feedHeader) nav {
+    min-height: var(--bar);
+    padding: 6px 0;
+    gap: 0 12px;
+  }
+  header nav .brand,
+  .feedHeader nav .brand {
+    margin-right: auto;
+  }
+  .feedHeader .create {
+    margin-left: 0;
+  }
+  header nav .primary,
+  .feedHeader nav .primary {
+    height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  header nav .links,
+  header:not(.feedHeader) nav .links,
+  .feedHeader nav .links {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    width: auto;
+    height: var(--tabs);
+    margin: 0;
+    padding: 0 12px env(safe-area-inset-bottom);
+    gap: 0;
+    justify-content: space-around;
+    background: #14151c;
+    border-top: 1px solid #ffffff12;
+  }
+  header nav .links a,
+  .feedHeader nav .links a:not(.browseLink),
+  .feedHeader nav .browseLink {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    height: 56px;
+    min-height: 56px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  header nav .links svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+  }
+  header:not(.feedHeader) .search {
+    display: none;
+  }
+  header:not(.feedHeader):has(+ main .columns) .search {
+    display: flex;
+    order: 6;
+    flex: 0 0 100%;
+    max-width: none;
+    height: 44px;
+    margin: 6px 0 2px;
+  }
+  .feedPage .categories {
+    height: 48px;
+  }
+  .feed {
+    grid-template-rows: minmax(0, 1fr) 64px;
+  }
+  .feedPage footer {
+    min-height: 40px;
+  }
+  .feedSteps {
+    bottom: 10px;
+  }
+  .stageCta {
+    right: 80px;
+  }
+  .browseFilters {
+    gap: 12px;
+    margin: 4px 0 20px;
+  }
+  .browseFilters .categories {
+    width: calc(100% + 36px);
+    margin: 0 -18px;
+    padding: 0 18px;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .browseFilters .categories button {
+    padding: 0 11px;
+    font-size: 15px;
+    flex: none;
+  }
+  .browseFilters .tabs {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .browseFilters .tabs button {
+    flex: 1;
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .chartGrid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: min(280px, 80vw);
+    margin: 0 -18px;
+    padding: 2px 18px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding: 18px;
+    scrollbar-width: none;
+  }
+  .chartGrid a {
+    scroll-snap-align: start;
+  }
+  .localTitle {
+    margin-top: 20px;
+  }
+}
+
+/* Upright phones: show the whole picture on top, words on solid ground. */
+@media (max-width: 800px) and (min-height: 551px) and (max-aspect-ratio: 1/1) {
+  .scene {
+    background-color: #12131b;
+  }
+  .scene::before,
+  .scene::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: #12131b;
+  }
+  .scene::after {
+    bottom: 36%;
+    background: inherit;
+    background-size: cover;
+    mask-image: linear-gradient(#000 62%, transparent);
+  }
+  .stage::before,
+  .stage:has(.picked)::before,
+  .jumper {
+    display: none;
+  }
+}
+@media (max-width: 800px) and (min-height: 551px) and (max-height: 640px) {
+  .scene::after {
+    bottom: 44%;
+  }
+  .stage {
+    --stage-y: 12px;
+  }
+  .gameCaption {
+    bottom: calc(var(--stage-y) + 60px);
+  }
+}
+@media (max-width: 450px) {
+  .gamePage .gameStats {
+    gap: 8px 12px;
+    font-size: 14px;
   }
 }

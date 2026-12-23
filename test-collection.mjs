@@ -302,7 +302,7 @@ try {
       return [
         document.documentElement.scrollWidth - innerWidth,
         document.documentElement.scrollHeight - innerHeight,
-        open.bottom > caption.top,
+        open.bottom > caption.top && caption.bottom > open.top,
       ];
     });
     assert.deepEqual(size, [0, 0, false], width + "px feed");

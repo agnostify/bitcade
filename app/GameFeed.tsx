@@ -28,6 +28,7 @@ type Props = {
   games: Game[];
   user: string;
   busy: boolean;
+  paused?: boolean;
   launch: (game: Game) => Promise<string>;
   visit: (game: Game) => void;
   like: (game: Game) => void;
@@ -58,7 +59,7 @@ function GameCaption({
         </Title>
         {pick ? (
           <button className="maker" onClick={() => details?.(game)}>
-            {byline(game)} <Info aria-hidden />
+            {byline(game)}
           </button>
         ) : (
           <span className="maker">{byline(game)}</span>
@@ -102,6 +103,7 @@ function GameStage({
   details,
   copy,
   busy,
+  paused,
 }: Omit<Props, "games"> & { game: Game }) {
   const [file, setFile] = useState<string>();
   const [pending, wait] = useState(false);
@@ -182,7 +184,7 @@ function GameStage({
                 <i />
               </span>
             )}
-            <span className="primary">
+            <span className="primary stageCta">
               {pending ? (
                 <LoaderCircle className="spin" />
               ) : (
@@ -194,7 +196,7 @@ function GameStage({
         )}
         {external && (
           <a
-            className="primary openOffsite"
+            className="primary stageCta openOffsite"
             href={external.href}
             target="_blank"
             rel="noopener noreferrer nofollow ugc"
@@ -245,10 +247,12 @@ function GameStage({
           <Heart fill={game.liked ? "currentColor" : "none"} />
           {game.likes || null}
         </button>
-        <button aria-label="Discussion" onClick={() => details(game, true)}>
-          <MessageCircle />
-          {game.comments || null}
-        </button>
+        {(!paused || !!game.comments) && (
+          <button aria-label="Discussion" onClick={() => details(game, true)}>
+            <MessageCircle />
+            {game.comments || null}
+          </button>
+        )}
         <button
           aria-label="Copy game link"
           onClick={async () => confirm(await copy(game))}
@@ -409,6 +413,10 @@ export function GameFeed(props: Props) {
                 ) : (
                   <div className="stage">
                     <GameCaption game={game} />
+                    <span
+                      className="primary stageCta"
+                      data-label={game.link ? "Open game" : "Play now"}
+                    />
                   </div>
                 )}
               </div>

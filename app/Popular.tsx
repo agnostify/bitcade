@@ -84,9 +84,7 @@ export function Popular({
   if (!matches) return <p role="status">Loading itch.io chart…</p>;
   if (!matches.length)
     return !rows?.length && !query && !filter ? (
-      <p role="status">
-        itch.io chart is unavailable. Browse SlopCrate below.
-      </p>
+      <p role="status">itch.io chart is unavailable. Browse SlopCrate below.</p>
     ) : null;
   const visible = touchOnly ? matches.filter((game) => game.touch) : matches;
   return (
@@ -97,15 +95,19 @@ export function Popular({
           Full chart <ArrowUpRight />
         </a>
       </div>
-      <p>Selected free arcade games, ranked by itch.io. Open there to play.</p>
-      <label>
-        <input
-          type="checkbox"
-          checked={touchOnly}
-          onChange={(e) => setTouchOnly(e.target.checked)}
-        />
-        Touch controls only
-      </label>
+      <div className="chartIntro">
+        <p>
+          Selected free arcade games, ranked by itch.io. Open there to play.
+        </p>
+        <label>
+          <input
+            type="checkbox"
+            checked={touchOnly}
+            onChange={(e) => setTouchOnly(e.target.checked)}
+          />
+          Touch controls only
+        </label>
+      </div>
       {!visible.length && (
         <p role="status">No matching picks list touch controls.</p>
       )}

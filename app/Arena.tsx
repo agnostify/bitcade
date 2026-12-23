@@ -96,32 +96,6 @@ export function Arena({
         />
       ) : (
         <>
-          {!!game.duels && (
-            <div className="duelMenu">
-              <button
-                aria-expanded={panel}
-                className={panel ? "active" : ""}
-                onClick={() => {
-                  if (panel) close();
-                  else {
-                    stop();
-                    show(true);
-                  }
-                }}
-                disabled={pending || busy}
-              >
-                {panel ? (
-                  <>
-                    <X /> Cancel duel
-                  </>
-                ) : (
-                  <>
-                    <Users /> Play a friend <span>1v1</span>
-                  </>
-                )}
-              </button>
-            </div>
-          )}
           {panel && !!game.duels ? (
             <div className="roomPanel">
               <h3>60-second duel</h3>
@@ -180,6 +154,32 @@ export function Arena({
                 <Play /> Play now
               </span>
             </button>
+          )}
+          {!!game.duels && (
+            <div className="duelMenu">
+              <button
+                aria-expanded={panel}
+                className={panel ? "active" : ""}
+                onClick={() => {
+                  if (panel) close();
+                  else {
+                    stop();
+                    show(true);
+                  }
+                }}
+                disabled={pending || busy}
+              >
+                {panel ? (
+                  <>
+                    <X /> Cancel duel
+                  </>
+                ) : (
+                  <>
+                    <Users /> Play a friend <span>1v1</span>
+                  </>
+                )}
+              </button>
+            </div>
           )}
         </>
       )}
