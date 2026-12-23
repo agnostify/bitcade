@@ -325,7 +325,7 @@ try {
     await expect(link).toBeInViewport();
     const url = new URL(await link.getAttribute("href"));
     assert.equal(url.origin + url.pathname, "https://agnostify.com" + path);
-    assert.equal(url.searchParams.get("utm_source"), "slopcade");
+    assert.equal(url.searchParams.get("utm_source"), "slopcrate");
   }
 
   // Hold scrollend through a fast swipe past the initial previews and back.
@@ -473,7 +473,7 @@ try {
   assert.equal(accepted.xp, 100);
   await page.goto(root + "/#Create/studio");
   await page.locator(".studio summary").first().click();
-  const draft = page.getByLabel("Import Slopcade game");
+  const draft = page.getByLabel("Import SlopCrate game");
   const field = page.getByLabel("Category (optional)");
   await field.selectOption("arcade");
   await draft.setInputFiles({

@@ -1,10 +1,10 @@
-# Slopcade
+# SlopCrate
 
-[Play the public beta](https://slopcade.agnostify.com/?src=github) · [Enter the One Button Jam](https://agnostify.com/bitcade?src=github) · [Get the editable starter](public/orbit-skip.html)
+[Play the public beta](https://slopcade.agnostify.com/?src=github) · [Get the editable starter](public/orbit-skip.html)
 
-Change one rule in Orbit Skip, upload the HTML file on the jam page and copy your game link. The jam also accepts ZIP games, game links and Studio projects. You can play without an account. Sign up to publish, comment or count toward the weekly leaderboard.
+You can play without an account. In this version, Vercel deployments pause new accounts, game submissions and comments. Existing players can log in. Anyone can use Report to find removal instructions. The creation steps below describe local play.
 
-Slopcade is a free, open-source arcade built with Next.js, React and TypeScript. Players can try six original starter games, find creators by handle, like games and post comments, named threads and replies. Creators earn 100 XP per visible game and 10 XP per current like on it. A hidden game temporarily contributes no XP. Every 200 XP unlocks another level.
+SlopCrate is a free, open-source arcade built with Next.js, React and TypeScript. Players can try six original starter games, find creators by handle, like games and post comments, named threads and replies. Creators earn 100 XP per visible game and 10 XP per current like on it. A hidden game temporarily contributes no XP. Every 200 XP unlocks another level.
 
 ## Discover games
 
@@ -12,9 +12,9 @@ Find a game in Retro arcade, Immersive or 3D worlds. Tap the maker’s name on a
 
 Discover (For You) only shows games that work on desktop and mobile. Test touch controls on a phone first. Players can still find desktop-only games in Browse or open a direct link. To update support, open your game and choose Change devices. Studio games work on desktop and mobile.
 
-The [featured projects](app/picks.json) open on their creators’ sites. Their code licenses apply to the linked projects. See [cover credits](public/picks/credits.txt) for the six project screenshots and their license notices.
+The [featured projects](app/picks.json) open on their creators’ sites. Their code licenses apply to the linked projects. See [cover credits](public/picks/credits.txt) for the project screenshots and their license notices.
 
-The newest featured games were built mostly with AI models and released in December 2026. Each credits the maker and the tools they named. Most have no public code license, so Slopcade links to the maker’s site and uses original illustrated covers. CRITTERZ by OpenAI is a 1.8 GB download for Mac or Windows. The others play in a browser. Existing databases add this batch once, so a moderator can still remove a game for good.
+The newest featured games were built mostly with AI models and released in December 2026. Each credits the maker and the tools they named. Most have no public code license, so SlopCrate links to the maker’s site and uses original illustrated covers. CRITTERZ by OpenAI is a 1.8 GB download for Mac or Windows. The others play in a browser. Existing databases add this batch once, so a moderator can still remove a game for good.
 
 ## Run locally
 
@@ -27,6 +27,16 @@ npm run dev
 
 Open http://127.0.0.1:3218 and choose Sign up. Accounts use a handle and password. No email service or cloud account is needed for local play. Keep the database directory private. It contains account records, sessions, posts and games. Back up the entire directory with the server stopped.
 
+## Test the submission controls
+
+Use a disposable data directory and restart the server between modes. Set `SLOPCADE_PAUSED=1` to test the pause. It takes priority over all other modes. Vercel deployments with the system variable `VERCEL` set always pause. Set the pause explicitly on any other public host.
+
+For a private test only, set `SLOPCADE_REHEARSAL=1` with the pause off. Signup, publishing and comments then require agreement to the current draft terms. The app saves the action, item, account, revision and time together with the accepted submission. Change the revision in `app/policy.ts` whenever the terms change and retain each version. This checkbox records a declaration. It cannot verify age or ownership. Without either flag, local development keeps the original open workflow.
+
+After building, run `node test-safeguards.mjs` to test both modes against temporary SQLite and PostgreSQL databases.
+
+Studio exports use the .slopcrate.json extension. You can still open older Studio files. The file format and scoring messages stay compatible with earlier players.
+
 ## Make a game
 
 Choose Add game, then Studio. Studio lets you pick one of six worlds, jump, dodge or catch mechanics and five starting speeds. Try Preview before publishing. To enable AI in Studio, run Ollama on the same machine and set BITCADE_MODEL to an installed model name before starting the app. The local model translates the prompt into editable settings, title and instructions. It does not write or execute arbitrary code. Without a model the manual editor still works.
@@ -35,9 +45,9 @@ Choose Add game, then Studio. Studio lets you pick one of six worlds, jump, dodg
 
 Choose Add game and paste an HTTPS game or store link. Check the destination and edit the suggested title. Add a description and choose Publish game when ready.
 
-For a file, choose Upload and drop in a self-contained HTML file or a ZIP. The ZIP needs one index.html, either at the top level or inside a folder. Include the scripts, styles, images, fonts and sounds it references directly. Canvas games can load bundled sprites and sounds with relative image or audio paths. Slopcade packs these files into one HTML page in your browser. The archive, extracted contents and finished page must each fit in 1 MB (1,000,000 bytes). A ZIP can have up to 128 entries.
+For a file, choose Upload and drop in a self-contained HTML file or a ZIP. The ZIP needs one index.html, either at the top level or inside a folder. Include the scripts, styles, images, fonts and sounds it references directly. Canvas games can load bundled sprites and sounds with relative image or audio paths. SlopCrate packs these files into one HTML page in your browser. The archive, extracted contents and finished page must each fit in 1 MB (1,000,000 bytes). A ZIP can have up to 128 entries.
 
-Choose Preview to play before publishing. Games run in an isolated frame with restricted network and storage access. Use Link for larger exports, WebAssembly, ZIPs that use fetch, XMLHttpRequest or dynamic imports, or games on a store. Players see the destination first and choose whether to open it in another tab. Slopcade scores and duels work only inside the arcade.
+Choose Preview to play before publishing. Games run in an isolated frame with restricted network and storage access. Use Link for larger exports, WebAssembly, ZIPs that use fetch, XMLHttpRequest or dynamic imports, or games on a store. Players see the destination first and choose whether to open it in another tab. SlopCrate scores and duels work only inside the arcade.
 
 You can add a JPG, PNG or WebP cover up to 10 MB or shuffle the supplied artwork. The preview shows the center crop. The cover appears in the arcade. It leaves the uploaded game unchanged. Only share work that you have the right to publish.
 
@@ -98,7 +108,7 @@ After a local build run `node test-launch.mjs --load` and `node test-launch.mjs 
 
 ## License
 
-The code and original starter art are MIT licensed. Uploaded games remain their creators' work. Third-party dependencies retain their own licenses.
+The code and original starter art are MIT licensed. Uploaded games remain their creators' work. Third-party games, artwork and dependencies retain their own licenses. See the [software and font notices](public/notices.txt) and [cover credits](public/picks/credits.txt).
 
 ## Studio beta rehearsal
 
@@ -108,7 +118,7 @@ Use a fresh data directory for shared tests. After building, run the following f
 BITCADE_BETA=1 BITCADE_DATA=data/beta npm start
 ```
 
-This restricted rehearsal accepts Studio games and exported Slopcade files. It disables local AI generation and HTML uploads and excludes existing HTML games from browsing, gameplay and rankings. Setting an HTTPS BITCADE_ORIGIN also enables beta mode. Use BITCADE_BETA=1 explicitly for local rehearsals. Keep the normal local arcade on a separate database.
+This restricted rehearsal accepts Studio games and exported SlopCrate files. It disables local AI generation and HTML uploads and excludes existing HTML games from browsing, gameplay and rankings. Setting an HTTPS BITCADE_ORIGIN also enables beta mode. Use BITCADE_BETA=1 explicitly for local rehearsals. Keep the normal local arcade on a separate database.
 
 Per minute, login limits are five signup attempts and twenty login attempts per source. Each signed-in account gets three publication attempts and twenty attempts each for posts, reports and likes. These limits suit small tests. They do not replace traffic controls at the hosting layer.
 

@@ -18,3 +18,5 @@ test-cartridge.mjs
 test-upload.mjs
 test-discovery.mjs
 test-collection.mjs
+test-popular.mjs
+test-safeguards.mjs

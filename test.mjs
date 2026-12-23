@@ -62,8 +62,8 @@ try {
     await a.locator("canvas").waitFor({ timeout: 96000 });
     console.log("AI generated a playable preview");
   }
-  await a.getByText("Import or export a Slopcade game").click();
-  await a.getByLabel("Import Slopcade game").setInputFiles({
+  await a.getByText("Import or export a Studio game").click();
+  await a.getByLabel("Import SlopCrate game").setInputFiles({
     name: "forest.bitcade.json",
     mimeType: "application/json",
     buffer: Buffer.from(
@@ -81,12 +81,12 @@ try {
   const exported = a.waitForEvent("download");
   await a.getByText("Export game", { exact: true }).click();
   const file = await exported;
-  expect(file.suggestedFilename()).toBe("Forest-Dash.slopcade.json");
+  expect(file.suggestedFilename()).toBe("Forest-Dash.slopcrate.json");
   const buffer = readFileSync(await file.path());
   expect(JSON.parse(buffer).format).toBe("bitcade/1");
   // Files created with the alternate format identifier still open.
-  await a.getByLabel("Import Slopcade game").setInputFiles({
-    name: file.suggestedFilename(),
+  await a.getByLabel("Import SlopCrate game").setInputFiles({
+    name: "another.slopcade.json",
     mimeType: "application/json",
     buffer: Buffer.from(
       JSON.stringify({
@@ -97,7 +97,7 @@ try {
     ),
   });
   await expect(a.getByLabel("Game title")).toHaveValue("Another game");
-  await a.getByLabel("Import Slopcade game").setInputFiles({
+  await a.getByLabel("Import SlopCrate game").setInputFiles({
     name: file.suggestedFilename(),
     mimeType: "application/json",
     buffer,
@@ -163,7 +163,31 @@ try {
       });
   }
   const b = await account("player");
+  await b.route("**/api/popular", (route) =>
+    route.fulfill({
+      json: [
+        { path: "kodub.itch.io/polytrack", rank: 1 },
+        { path: "unreviewed.invalid", rank: 2 },
+        { path: "srpelo.itch.io/the-high-house", rank: 3 },
+      ],
+    }),
+  );
   await b.getByRole("link", { name: "Browse", exact: true }).click();
+  const chart = b.locator(".chartGrid a");
+  await expect(chart).toHaveCount(2);
+  await expect(chart.last()).toContainText("#3");
+  await expect(chart.first()).toHaveAttribute(
+    "href",
+    "https://kodub.itch.io/polytrack",
+  );
+  await expect(chart.first()).toHaveAttribute("rel", "noopener noreferrer");
+  await b.getByLabel("Touch controls only").check();
+  await expect(chart).toHaveCount(1);
+  await b.getByRole("button", { name: "Newest", exact: true }).click();
+  await expect(chart).toHaveCount(0);
+  await b.route("**/api/popular", (route) => route.fulfill({ status: 503 }));
+  await b.getByRole("button", { name: "Most popular" }).click();
+  await expect(b.getByText(/chart is unavailable/)).toBeVisible();
   await b.getByRole("button", { name: "Newest", exact: true }).click();
   await b.locator(".card").first().click();
   await b.getByText("Play now").click();

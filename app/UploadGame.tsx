@@ -1,3 +1,4 @@
+import { Assent } from "./Assent";
 import { useRef, useState, useEffect } from "react";
 import {
   ArrowUpRight,
@@ -40,7 +41,7 @@ export function Cartridge() {
         <path fill="#e2ffb4" d="M43 8h48v4H43zm-4 4h4v48h-4z" />
         <path fill="#8dc94b" d="M43 56h54v3H43zm0 6h54v3H43z" />
         <path fill="#1c2820" d="M49 16h42v35H49z" />
-        <image href="/slopcade.svg" x="54" y="18" width="32" height="32" />
+        <image href="/slopcrate.svg" x="54" y="18" width="32" height="32" />
         <path fill="currentColor" d="M64 52h12v12H64z" />
         <path fill="#476d20" d="M64 57h12v3h-3v3h-6v-3h-3z" />
       </g>
@@ -49,6 +50,7 @@ export function Cartridge() {
 }
 
 type Props = {
+  rehearsal?: boolean;
   source: "upload" | "link" | "studio";
   user: string;
   busy: boolean;
@@ -58,6 +60,7 @@ type Props = {
 };
 
 export function UploadGame({
+  rehearsal,
   source,
   user,
   busy,
@@ -218,7 +221,7 @@ export function UploadGame({
           </label>
           <p id="urlHint" className="helper">
             Players open your link in a new tab. Linked games don’t have
-            Slopcade scores or duels.
+            SlopCrate scores or duels.
           </p>
           {url && !link && (touched || !url.startsWith("https://")) && (
             <p role="alert">Paste a full link starting with https://</p>
@@ -340,6 +343,7 @@ export function UploadGame({
               return;
             publish({
               ...details,
+              accepted: new FormData(e.currentTarget).get("accepted"),
               mode: 0,
               speed: 2,
               ...(linked
@@ -474,6 +478,7 @@ export function UploadGame({
             busy={locked}
             change={(mobile) => edit({ ...details, mobile })}
           />
+          {rehearsal && user && <Assent contribution />}
           <div className="publishRow">
             <p className="helper">
               Only share work you can publish. Your handle and anything you add

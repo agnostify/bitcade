@@ -1,6 +1,6 @@
-Slopcade cover credits
+SlopCrate cover credits
 
-The screenshots listed here come from each project’s own repository. The accompanying license text is reproduced below each source. The illustrated covers are original to Slopcade.
+The screenshots listed here come from each project’s own repository. The accompanying license text is reproduced below each source. The illustrated covers are original to SlopCrate.
 
 Storm Passage by Heldeneye
 https://github.com/heldeneye/storm-passage/blob/d19e7d594603a177ae038a84e8d442b9b40ba220/docs/storm-horizon.jpg
@@ -102,7 +102,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Overdrive City by Weiping Yan
+Retired cover (no longer displayed): Overdrive City by Weiping Yan
 https://github.com/appleweiping/overdrive-city/blob/288fc54a5bb163f4945617639987c0a2dea59e59/docs/screenshots/night.jpg
 
 MIT License

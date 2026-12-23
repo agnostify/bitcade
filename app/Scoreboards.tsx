@@ -329,7 +329,7 @@ export function Solo({
         <div className="soloBest">
           <Trophy /> Best this session <b>{best.toLocaleString("en-US")}</b>
           {!user ? (
-            <button onClick={signIn}>Sign up to rank</button>
+            <button onClick={signIn}>Sign in to rank</button>
           ) : issue ? (
             <>
               <small role="alert">{issue}</small>

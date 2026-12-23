@@ -1632,3 +1632,177 @@ details[open].options > summary::after {
     flex-basis: 100%;
   }
 }
+
+.webChart {
+  margin-bottom: 24px;
+}
+.chartHeading,
+.chartGrid a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.chartHeading h3,
+.localTitle {
+  font-size: 19px;
+  font-weight: 700;
+}
+.localTitle {
+  margin-bottom: 12px;
+}
+.chartHeading a,
+.webChart button {
+  font-size: 14px;
+  color: var(--lime);
+  gap: 3px;
+}
+.webChart p {
+  margin: 0;
+  font-size: 14px;
+}
+.webChart label {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.webChart input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+.chartGrid strong {
+  white-space: normal;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.chartGrid small {
+  margin-top: 4px;
+}
+.chartGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+  gap: 8px;
+}
+.chartGrid a {
+  gap: 12px;
+  padding: 14px;
+  background: var(--panel);
+  border-radius: var(--card);
+  border: 1px solid var(--line);
+  white-space: normal;
+  justify-content: flex-start;
+}
+.chartGrid a:is(:hover, :focus-visible) {
+  border-color: var(--lime);
+  background: #20232b;
+}
+.chartGrid b {
+  font-variant-numeric: tabular-nums;
+  min-width: 32px;
+  color: var(--lime);
+  text-align: center;
+}
+.chartGrid i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: #c3a4ff;
+  background: #362852;
+}
+.chartGrid i svg {
+  width: 24px;
+  height: 24px;
+}
+.chartGrid a:nth-child(3n + 2) i {
+  color: #ffb390;
+  background: #4b2925;
+}
+.chartGrid a:nth-child(3n) i {
+  color: #89e4ff;
+  background: #173c51;
+}
+.chartGrid span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chartGrid small,
+.chartGrid a > svg {
+  font-weight: 400;
+  color: var(--muted);
+}
+@media (max-width: 440px) {
+  .tabs button {
+    padding: 0 8px;
+    flex: auto;
+  }
+  .chartGrid a {
+    gap: 8px;
+    padding: 12px;
+  }
+  .tabs svg {
+    display: none;
+  }
+}
+
+.policyLinks,
+.assent label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  font-size: 14px;
+}
+.assent label {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.assent input {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0;
+}
+.legalPage {
+  max-width: 680px;
+  padding: 28px 0 72px;
+  overflow-wrap: anywhere;
+}
+.legalPage h1 {
+  font-size: clamp(28px, 5vw, 42px);
+  line-height: 1.1;
+  margin: 24px 0 8px;
+}
+.legalPage h2 {
+  margin: 28px 0 8px;
+  font-size: 21px;
+}
+.legalPage ul {
+  list-style: disc;
+  padding-left: 24px;
+}
+.legalPage p,
+.legalPage li {
+  margin: 12px 0;
+  line-height: 1.65;
+  color: #d9d9e1;
+}
+.legalPage p a,
+.assent a {
+  display: inline;
+  white-space: normal;
+  color: var(--lime);
+  text-decoration: underline;
+}
+.legalPage > a,
+.legalPage .policyLinks,
+dialog .policyLinks {
+  color: var(--lime);
+}

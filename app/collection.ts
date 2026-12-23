@@ -45,7 +45,7 @@ export const byline = (game: Game) => {
   const pick = credit(game);
   if (pick) return "By " + pick.maker;
   // Public credits only. Stored handles determine ownership and XP.
-  if (game.author === "bitcade") return "Slopcade";
+  if (game.author === "bitcade") return "SlopCrate";
   if (
     game.id === 7 &&
     game.author === "bitcade_jam" &&
@@ -53,7 +53,7 @@ export const byline = (game: Game) => {
     game.jam &&
     game.uploaded
   )
-    return "Slopcade Jam";
+    return "SlopCrate Jam";
   return "@" + game.author;
 };
 export const isToppleverse = (game: Pick<Game, "id" | "author" | "title">) =>

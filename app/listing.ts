@@ -6,6 +6,11 @@ export function gameLink(input: string) {
   try {
     const url = new URL(value);
     if (url.username || url.password || url.href.length > 2048) return "";
+    if (
+      url.hostname === "appleweiping.github.io" &&
+      /^\/overdrive-city(?:\/|$)/i.test(url.pathname)
+    )
+      return "";
     return url.href;
   } catch {
     return "";

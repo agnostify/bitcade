@@ -3,10 +3,10 @@ import "@fontsource/space-grotesk/latin-700.css";
 import "./style.css";
 import "./feed.css";
 export const metadata = {
-  applicationName: "Slopcade",
-  icons: { icon: "/slopcade.svg", apple: "/slopcade-apple.png" },
-  title: "Slopcade • Community arcade",
-  description: "Build, share and play free browser games.",
+  applicationName: "SlopCrate",
+  icons: { icon: "/slopcrate.svg", apple: "/slopcrate-apple.png" },
+  title: "SlopCrate • Community arcade",
+  description: "Play free browser games on SlopCrate. No account required.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
