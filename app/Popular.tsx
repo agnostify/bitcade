@@ -91,11 +91,21 @@ export function Popular({
     <section className="webChart" aria-label="Popular on itch.io">
       <div className="chartHeading">
         <h3>Popular on itch.io</h3>
+        <label>
+          <input
+            type="checkbox"
+            checked={touchOnly}
+            onChange={(e) => setTouchOnly(e.target.checked)}
+          />
+          Touch controls only
+        </label>
+      </div>
+      <p className="chartIntro">
+        Selected free arcade games, ranked by itch.io. Open there to play.{" "}
         <a href={source} target="_blank" rel="noopener noreferrer">
           Full chart <ArrowUpRight />
         </a>
-      </div>
-      <p>Selected free arcade games, ranked by itch.io. Open there to play.</p>
+      </p>
       {!visible.length && (
         <p role="status">No matching picks list touch controls.</p>
       )}
@@ -124,25 +134,15 @@ export function Popular({
             </a>
           ))}
       </div>
-      <div className="chartFoot">
-        {visible.length > 6 && (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            onClick={() => expand(!expanded)}
-          >
-            {expanded ? "Show fewer" : "Show all " + visible.length + " picks"}
-          </button>
-        )}
-        <label>
-          <input
-            type="checkbox"
-            checked={touchOnly}
-            onChange={(e) => setTouchOnly(e.target.checked)}
-          />
-          Touch controls only
-        </label>
-      </div>
+      {visible.length > 6 && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => expand(!expanded)}
+        >
+          {expanded ? "Show fewer" : "Show all " + visible.length + " picks"}
+        </button>
+      )}
     </section>
   );
 }

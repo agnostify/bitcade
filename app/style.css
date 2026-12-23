@@ -1671,18 +1671,8 @@ details[open].options > summary::after {
   margin: 0;
   font-size: 14px;
 }
-.webChart > p {
+.webChart > .chartIntro {
   margin-bottom: 12px;
-}
-.chartFoot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 24px;
-}
-.chartFoot label:only-child {
-  margin-left: auto;
 }
 .webChart label {
   display: inline-flex;

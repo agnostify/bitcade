@@ -178,12 +178,6 @@ function GameStage({
             ref={button}
             disabled={pending}
           >
-            {!game.uploaded && !game.mode && (
-              <span className="jumper" aria-hidden="true">
-                <i />
-                <i />
-              </span>
-            )}
             <span className="primary stageCta">
               {pending ? (
                 <LoaderCircle className="spin" />

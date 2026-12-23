@@ -130,6 +130,7 @@ const initial: State = {
   user: "",
   ai: false,
 };
+const sorts = ["Most popular", "Newest", "Most liked"];
 const draft = {
   title: "",
   description: "",
@@ -656,6 +657,7 @@ export default function Arcade() {
               {g.players}
             </>
           )}
+          <ChevronRight className="go" aria-hidden />
         </button>
       ))}
       {!full && (
@@ -880,20 +882,30 @@ export default function Arcade() {
             )}
             <div
               className={
-                "columns" +
-                (ranked.some((g) => g.players) ? "" : " unranked") +
-                (q ? " searching" : "")
+                "columns" + (ranked.some((g) => g.players) ? "" : " unranked")
               }
             >
               <section>
                 <div className="row heading">
                   <h2>{q ? "Search results" : "Explore games"}</h2>
+                  <select
+                    className="sortSelect"
+                    aria-label="Sort games"
+                    value={sort}
+                    onChange={(e) => sortBy(+e.target.value)}
+                  >
+                    {sorts.map((t, i) => (
+                      <option key={t} value={i}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div className="browseFilters">
                   <Categories value={filter} change={filterGames} />
                   <div className="sortRow">
                     <div className="tabs" role="group" aria-label="Sort games">
-                      {["Most popular", "Newest", "Most liked"].map((t, i) => (
+                      {sorts.map((t, i) => (
                         <button
                           key={t}
                           className={sort === i ? "selected" : ""}
@@ -957,7 +969,7 @@ export default function Arcade() {
             </div>
           </>
         ) : page === "Leaderboard" ? (
-          <div className="narrow">{board(true)}</div>
+          <div className="narrow fullBoard">{board(true)}</div>
         ) : page === "Profile" ? (
           <section className="narrow">
             <h2>
