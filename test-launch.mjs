@@ -216,6 +216,26 @@ try {
   const session = await (await phone.request.get(url)).json();
   assert.equal(session.verified, true);
   assert.equal(JSON.stringify(session).includes(email), false);
+  // Check the widest creation label with an established creator's XP.
+  await phone.route("**/api?id=*", (route) =>
+    route.fulfill({ json: { ...session, uploads: false, xp: 2450 } }),
+  );
+  for (const tab of ["Discover", "Browse", "Jam"]) {
+    await phone.goto(base + "/#" + tab);
+    await expect(phone.locator("nav .navXP")).toHaveText("2450 XP");
+    await expect(phone.locator("nav .create")).toHaveText("Create game");
+    for (const width of [320, 366, 368, 461, 472, 481, 520]) {
+      await phone.setViewportSize({ width, height: 844 });
+      const brand = await phone.locator("nav .brand").boundingBox();
+      const profile = await phone.locator("nav a.primary").boundingBox();
+      assert.equal(profile.y, brand.y, tab + " profile wrapped at " + width);
+      assert.ok(
+        profile.x + profile.width <= width,
+        tab + " profile clipped at " + width,
+      );
+    }
+  }
+  await phone.unroute("**/api?id=*");
   const other = await browser.newPage();
   await other.goto(base, { waitUntil: "networkidle" });
   await other.locator("nav .login").click();
@@ -337,7 +357,12 @@ try {
   await exec("DELETE FROM hidden WHERE game=1");
   assert.equal((await fetch(url + "/game?id=1")).status, 200);
   // Reservations apply only to new signups.
-  for (const name of ["slopcade", "bitcade_jam"]) {
+  for (const name of [
+    "slopcade",
+    "bitcade_jam",
+    "loopbadger",
+    "loopbadger_jam",
+  ]) {
     await exec(
       `INSERT INTO users SELECT '${name}',salt,hash FROM users WHERE name='tester'`,
     );

@@ -81,7 +81,7 @@ export async function requestCode(
     const message = reset
       ? {
           subject: "Reset your LoopBadger password",
-          text: `Your LoopBadger code is ${code}. Enter it in LoopBadger within 10 minutes to reset the password for @${name}. If you didn’t request this, ignore this message.`,
+          text: `Your LoopBadger code is ${code}. Enter it within 10 minutes to reset the password for @${name}. If you didn’t request this, ignore this message.`,
         }
       : verificationEmail(name, code);
     const response = await fetch(

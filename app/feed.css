@@ -760,13 +760,13 @@ body:has(.feedPage) {
 .navXP::before {
   content: "· ";
 }
-@media (max-width: 460px) {
-  .feedHeader nav a.primary {
+@media (max-width: 520px) {
+  nav a.primary {
     flex-direction: column;
     gap: 0;
     line-height: 16px;
   }
-  .feedHeader .navXP::before {
+  .navXP::before {
     content: none;
   }
 }

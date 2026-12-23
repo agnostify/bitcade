@@ -1078,7 +1078,7 @@ export default function Arcade() {
                       speed.
                     </p>
                     <details>
-                      <summary>Import or export a LoopBadger game</summary>
+                      <summary>Import or export a Studio game</summary>
                       <label>
                         Import a Studio file (.json)
                         <input

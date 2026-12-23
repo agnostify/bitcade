@@ -195,7 +195,10 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
       // New reservations must not lock out existing accounts.
       if (
         name === "bitcade" ||
-        (action === "signup" && (name === "slopcade" || name === "bitcade_jam"))
+        (action === "signup" &&
+          ["slopcade", "bitcade_jam", "loopbadger", "loopbadger_jam"].includes(
+            name,
+          ))
       )
         return fail("That handle is reserved. Choose another one.");
       const row = await first("SELECT * FROM users WHERE name=?", name);

@@ -62,7 +62,7 @@ try {
     await a.locator("canvas").waitFor({ timeout: 96000 });
     console.log("AI generated a playable preview");
   }
-  await a.getByText("Import or export a LoopBadger game").click();
+  await a.getByText("Import or export a Studio game").click();
   await a.getByLabel("Import LoopBadger game").setInputFiles({
     name: "forest.bitcade.json",
     mimeType: "application/json",

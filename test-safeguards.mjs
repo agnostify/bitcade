@@ -104,6 +104,11 @@ try {
       (await post({ ...signup, accepted: "2026-12-22" })).status(),
       403,
     );
+    for (const name of ["LoopBadger", "LOOPBADGER_Jam"]) {
+      const reserved = await post({ ...signup, name, accepted });
+      assert.equal(reserved.status(), 400);
+      assert.match((await reserved.json()).error, /reserved/);
+    }
     await p.goto(root + "/#Browse");
     await p.getByRole("button", { name: "Sign up", exact: true }).click();
     const dialog = p.locator("dialog");
