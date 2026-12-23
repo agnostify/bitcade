@@ -637,10 +637,10 @@ export default function Arcade() {
       <div className="info">
         <strong>{g.title}</strong>
         <small className="hook">{(credit(g) || g).description}</small>
-        <small className="by">{byline(g)}</small>
         <div className="cardFoot">
+          <small className="by">{byline(g)}</small>
+          {!!(g.players || g.likes) && stats(g)}
           <DeviceLabel mobile={!!g.mobile} />
-          {!!(g.players || g.likes || g.comments) && stats(g)}
         </div>
       </div>
     </button>
@@ -1040,7 +1040,6 @@ export default function Arcade() {
                       className="rank pick"
                       onClick={() => open(g)}
                     >
-                      <b aria-hidden>–</b>
                       {cover(g)}
                       <span>
                         <strong>{g.title}</strong>
@@ -1048,9 +1047,6 @@ export default function Arcade() {
                           {(credit(g) || g).description}
                         </small>
                       </span>
-                      <small className="count">
-                        0 {g.link ? "visitors" : "players"}
-                      </small>
                       <em>{g.link ? "View" : "Play"}</em>
                     </button>
                   ))}
@@ -1459,7 +1455,11 @@ export default function Arcade() {
               </Arena>
             )}
             <div className="row">
-              <h2 id="discussion" tabIndex={-1}>
+              <h2
+                id="discussion"
+                tabIndex={-1}
+                className={s.paused && !game.comments ? "quiet" : undefined}
+              >
                 Discussion ({game.comments})
               </h2>
               {!s.paused && (

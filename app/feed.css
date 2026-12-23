@@ -1193,6 +1193,10 @@ main:not(.feedPage):not(.legalPage) {
   font-size: 19px;
   font-weight: 700;
 }
+.boardPage .noPlays,
+.boardPage .all {
+  max-width: 860px;
+}
 .boardPage .noPlays {
   display: flex;
   flex-wrap: wrap;
@@ -1682,13 +1686,32 @@ nav a.create[href="/remove"] {
 }
 .cardFoot {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
+  gap: 4px 12px;
   margin-top: auto;
 }
 .cardFoot .stats {
   margin: 0;
+}
+.cardFoot .by {
+  flex: 1;
+  min-width: 0;
+}
+/* The usual case is two small pictures; only a limit is spelled out. Screen readers hear both. */
+.cardFoot .deviceLabel:has(svg + svg) {
+  font-size: 0;
+}
+.cardFoot .deviceLabel svg {
+  display: block;
+}
+.gamePage h2.quiet {
+  font-size: 18px;
+}
+@media (min-width: 801px) {
+  .gameCaption > div {
+    flex-direction: column;
+    gap: 6px;
+  }
 }
 .pick .hook {
   display: block;
@@ -1696,21 +1719,6 @@ nav a.create[href="/remove"] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.boardPage .rank.pick {
-  max-width: none;
-}
-.boardPage .rank > b {
-  width: 20px;
-  text-align: center;
-}
-.boardPage .rank.pick > b {
-  color: var(--muted);
-}
-.boardPage .count {
-  flex: none;
-  min-width: 88px;
-  justify-content: flex-end;
 }
 .boardPage .pick em {
   flex: none;
@@ -1730,10 +1738,6 @@ nav a.create[href="/remove"] {
   color: #101018;
 }
 @media (max-width: 600px) {
-  .boardPage .count,
-  .boardPage .rank.pick > b {
-    display: none;
-  }
   .boardPage .pick .hook {
     white-space: normal;
   }
