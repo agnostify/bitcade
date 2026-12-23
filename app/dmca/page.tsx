@@ -4,7 +4,7 @@ export const metadata = { title: "Copyright | Slopcade" };
 
 export default function Copyright() {
   return (
-    <LegalPage title="Copyright and takedowns">
+    <LegalPage contactInBody title="Copyright and takedowns">
       <p>
         To report a game, cover, link or comment that infringes your copyright,
         email{" "}

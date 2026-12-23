@@ -170,13 +170,13 @@ async function init() {
       onnotice: () => {},
       ssl: process.env.VERCEL ? "require" : false,
     }));
-    if (rehearsal) await pg.unsafe(receipts);
     // New cold instances can skip all DDL once this version has been initialized.
     const [status] =
       await pg`SELECT to_regclass('public.bitcade_v8') AS version`;
-    if (status.version) return;
+    if (status.version && !rehearsal) return;
     await pg.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(371521)`;
+      if (rehearsal) await tx.unsafe(receipts);
       if (
         (await tx`SELECT to_regclass('public.bitcade_v8') AS version`)[0]
           .version

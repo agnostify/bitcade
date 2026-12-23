@@ -139,7 +139,23 @@ try {
     INSERT INTO listings VALUES(911,'https://appleweiping.github.io/overdrive-city/','');`;
     if (postgres) await pg.exec(prior);
     else db.exec(prior);
-    if (!postgres) {
+    if (postgres) {
+      await pg.exec(
+        "ALTER TABLE arcade_acceptance ADD CONSTRAINT blockreceipt CHECK (false) NOT VALID",
+      );
+      assert.equal(
+        (await post({ ...publish, title: "Rollback", accepted })).status(),
+        503,
+      );
+      assert.equal(
+        (await pg.query("SELECT id FROM games WHERE title='Rollback'")).rows
+          .length,
+        0,
+      );
+      await pg.exec(
+        "ALTER TABLE arcade_acceptance DROP CONSTRAINT blockreceipt",
+      );
+    } else {
       db.exec(
         "CREATE TRIGGER blockreceipt BEFORE INSERT ON arcade_acceptance BEGIN SELECT RAISE(ABORT, 'test'); END;",
       );
@@ -176,6 +192,10 @@ try {
     for (const path of ["privacy", "remove", "terms", "dmca"]) {
       const resp = await p.goto(root + "/" + path);
       assert.equal(resp.status(), 200);
+      if (path === "remove")
+        await expect(
+          p.locator("a[href*='subject=Urgent%20Slopcade%20removal']"),
+        ).toBeVisible();
       await expect(p.locator("main h1")).toBeVisible();
       assert.ok(
         await p.evaluate(

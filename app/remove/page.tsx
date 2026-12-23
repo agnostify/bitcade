@@ -4,7 +4,7 @@ export const metadata = { title: "Report abuse or request removal | Slopcade" };
 
 export default function Removal() {
   return (
-    <LegalPage title="Report abuse or request removal">
+    <LegalPage contactInBody title="Report abuse or request removal">
       <p>
         Email{" "}
         <a href={`mailto:${contact}?subject=Slopcade%20removal`}>{contact}</a>{" "}
@@ -14,9 +14,12 @@ export default function Removal() {
       </p>
       <h2>Intimate images shared without consent</h2>
       <p>
-        If the image shows you, you or your authorized representative can
-        request removal. This includes altered and AI-generated images. Put
-        “Urgent Slopcade removal” in the subject if you can.
+        If an image shows you, including an altered or AI-generated image, you
+        or your authorized representative can{" "}
+        <a href={`mailto:${contact}?subject=Urgent%20Slopcade%20removal`}>
+          request urgent removal by email
+        </a>
+        .
       </p>
       <ul>
         <li>

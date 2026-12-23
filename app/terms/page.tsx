@@ -5,10 +5,9 @@ export default function Terms() {
   return (
     <LegalPage title="Arcade terms">
       <p>
-        Case Media Company LLC operates Slopcade under the Agnostify brand. You
-        can play as a guest. The arcade is for a general audience ages 13 and
-        up. New accounts and submissions, when available, are for adults 18 and
-        older.
+        You can play as a guest. The arcade is for a general audience ages 13
+        and up. New accounts and submissions, when available, are for adults 18
+        and older.
       </p>
       <h2>Sharing your work</h2>
       <p>

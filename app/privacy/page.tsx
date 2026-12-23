@@ -5,8 +5,7 @@ export default function Privacy() {
   return (
     <LegalPage title="Arcade privacy">
       <p>
-        You can play without an account. Case Media Company LLC operates this
-        arcade under the Agnostify brand. This notice explains how we handle
+        You can play without an account. This notice explains how we handle
         arcade data alongside the{" "}
         <a href="https://agnostify.com/privacy">Agnostify privacy policy</a>.
       </p>
