@@ -1,3 +1,5 @@
+import { rehearsal } from "./access";
+import { revision } from "../policy";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import postgres from "postgres";
@@ -151,6 +153,12 @@ function seedLocal(db: DatabaseSync, list: Featured[]) {
   }
 }
 
+// Rehearsal records belong to the same transaction as the accepted work.
+// Never infer consent for a legacy account or submission.
+const receipts = `CREATE TABLE IF NOT EXISTS arcade_acceptance(
+  kind TEXT NOT NULL, item TEXT NOT NULL, account TEXT NOT NULL,
+  version TEXT NOT NULL, accepted_at BIGINT NOT NULL, PRIMARY KEY(kind,item))`;
+const accept = "INSERT INTO arcade_acceptance VALUES(?,?,?,?,?)";
 async function init() {
   if (hosted) {
     if (!process.env.DATABASE_URL) throw Error("Database unavailable");
@@ -162,6 +170,7 @@ async function init() {
       onnotice: () => {},
       ssl: process.env.VERCEL ? "require" : false,
     }));
+    if (rehearsal) await pg.unsafe(receipts);
     // New cold instances can skip all DDL once this version has been initialized.
     const [status] =
       await pg`SELECT to_regclass('public.bitcade_v8') AS version`;
@@ -207,6 +216,7 @@ async function init() {
     local = new DatabaseSync(folder + "/arcade.sqlite");
     local.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;" + schema);
     local.exec(deviceTable);
+    if (rehearsal) local.exec(receipts);
     for (const row of local.prepare(oldStarter).all()) {
       if (isOriginalOrbit(String(row.html)))
         local.prepare(enableStarter).run(row.id);
@@ -376,6 +386,49 @@ export async function startSession(token: string, name: string, salt: string) {
   );
 }
 
+// Only called after the route validates explicit agreement to this revision.
+export async function contribute(
+  kind: "signup" | "post",
+  account: string,
+  statement: string,
+  ...params: Param[]
+) {
+  if (!rehearsal) return (await query(statement, ...params)).changes;
+  await ensureReady();
+  const sql =
+    statement + (kind === "signup" ? " RETURNING name" : " RETURNING id");
+  if (pool) {
+    let n = 0;
+    return pool.begin(async (tx) => {
+      const [row] = await tx.unsafe(
+        sql.replace(/\?/g, () => "$" + ++n),
+        params,
+      );
+      if (!row) return 0;
+      await tx`INSERT INTO arcade_acceptance VALUES(${kind},${String(row.name ?? row.id)},${account},${revision},${Date.now()})`;
+      return 1;
+    });
+  }
+  const db = local!;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const row = db.prepare(sql).get(...params);
+    if (row)
+      db.prepare(accept).run(
+        kind,
+        String(row.name ?? row.id),
+        account,
+        revision,
+        Date.now(),
+      );
+    db.exec("COMMIT");
+    return row ? 1 : 0;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
 // A publish writes both the game and its source. They must become visible
 // together, including when the release insert fails.
 export async function publishGame(
@@ -404,6 +457,8 @@ export async function publishGame(
         await tx`INSERT INTO game_categories(game,category) VALUES(${id},${category})`;
       if (game[6])
         await tx`INSERT INTO game_devices VALUES(${id},${Number(mobile)})`;
+      if (rehearsal)
+        await tx`INSERT INTO arcade_acceptance VALUES('game',${String(id)},${game[2]},${revision},${Date.now()})`;
       await tx`INSERT INTO releases VALUES(${id},${Date.now()},${kind})`;
       return id;
     });
@@ -425,6 +480,8 @@ export async function publishGame(
         id,
         Number(mobile),
       );
+    if (rehearsal)
+      db.prepare(accept).run("game", String(id), game[2], revision, Date.now());
     db.prepare("INSERT INTO releases VALUES(?,?,?)").run(id, Date.now(), kind);
     db.exec("COMMIT");
     return id;

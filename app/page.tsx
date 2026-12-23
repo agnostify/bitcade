@@ -37,6 +37,7 @@ import {
   gameLabel,
 } from "./games";
 import { arcadeFetch } from "./load.mjs";
+import { Assent, PolicyLinks } from "./Assent";
 import { Popular } from "./Popular";
 import { GameFeed } from "./GameFeed";
 import { UploadGame } from "./UploadGame";
@@ -110,6 +111,7 @@ function GameCredit({ game }: { game: Game }) {
 }
 
 const initial: State = {
+  paused: true,
   games: worlds.map((title, i) => ({
     id: i + 1,
     title,
@@ -494,8 +496,15 @@ export default function Arcade() {
   }
   function member() {
     if (s.user) return true;
-    sign("signup");
+    sign(s.paused ? "login" : "signup");
     return false;
+  }
+  function report(post?: number) {
+    if (s.paused && !s.user) {
+      window.location.assign("/remove");
+      return;
+    }
+    if (member()) void run("report", { post });
   }
   async function run(
     action: string,
@@ -669,6 +678,7 @@ export default function Arcade() {
               : "Leave a comment…"
         }
       />
+      {s.rehearsal && <Assent contribution />}
       <button className="primary" disabled={busy}>
         <Send />
         {parent ? "Reply" : thread ? "Post thread" : "Comment"}
@@ -723,15 +733,29 @@ export default function Arcade() {
               }}
             />
           </label>
-          <a className="create" href="#Create">
-            <Plus />
-            {s.uploads ? "Add game" : "Create game"}
-          </a>
+          {s.paused ? (
+            <a
+              href="/remove"
+              className="create"
+              aria-label="Report abuse or request removal"
+            >
+              Report
+            </a>
+          ) : (
+            <a className="create" href="#Create">
+              <Plus />
+              {s.uploads ? "Add game" : "Create game"}
+            </a>
+          )}
           {s.user ? (
             <a className="primary" href="#Profile">
               Lv. {1 + Math.floor(s.xp / 200)}
               <span className="navXP">{s.xp} XP</span>
             </a>
+          ) : s.paused ? (
+            <button className="primary" onClick={() => sign("login")}>
+              Log in
+            </button>
           ) : (
             <>
               <button className="login" onClick={() => sign("login")}>
@@ -766,7 +790,7 @@ export default function Arcade() {
                   : "No games in this category yet."}
               </p>
               <a href={categoryPath("Browse")}>See all games in Browse</a>
-              <a href="#Create">Add a game</a>
+              {!s.paused && <a href="#Create">Add a game</a>}
               <button onClick={() => filterGames("")}>Show all games</button>
             </div>
           ) : (
@@ -797,12 +821,12 @@ export default function Arcade() {
                 location.hash =
                   "game/" + g.id + (discussion ? "/discussion" : "");
               }}
-              signup={() => sign("signup")}
+              signup={() => member()}
             />
           )
         ) : page === "Browse" ? (
           <>
-            {!q && (
+            {!q && !s.paused && (
               <section className="jam">
                 <div>
                   <strong>One Button Jam</strong>
@@ -913,9 +937,11 @@ export default function Arcade() {
                 )}
               </p>
             )}
-            <a className="primary" href="#Create">
-              {s.uploads ? "Add game" : "Create game"}
-            </a>{" "}
+            {!s.paused && (
+              <a className="primary" href="#Create">
+                {s.uploads ? "Add game" : "Create game"}
+              </a>
+            )}{" "}
             <button onClick={() => run("logout")}>Log out</button>
             {s.games
               .filter((g) => g.author === s.user)
@@ -925,6 +951,17 @@ export default function Arcade() {
                   {g.title}
                 </button>
               ))}
+          </section>
+        ) : s.paused && (page === "Create" || page === "Jam") ? (
+          <section className="narrow">
+            <h2>Submissions are paused</h2>
+            <p>
+              New accounts, games and comments are on hold. You can still play
+              without an account.
+            </p>
+            <a className="primary" href="#Browse">
+              Browse games
+            </a>
           </section>
         ) : page === "Create" || page === "Jam" ? (
           <section className="creator">
@@ -1021,6 +1058,7 @@ export default function Arcade() {
                     busy={busy}
                     error={auth ? "" : error}
                     clearError={() => warn("")}
+                    rehearsal={s.rehearsal}
                     publish={(data) =>
                       member() &&
                       run("publish", { ...data, jam: page === "Jam" })
@@ -1076,6 +1114,9 @@ export default function Arcade() {
                           run("publish", {
                             ...d,
                             ...studioFeatures,
+                            accepted: new FormData(e.currentTarget).get(
+                              "accepted",
+                            ),
                             category: studioCategory,
                             jam: page === "Jam",
                             kind: imported ? "cartridge" : "studio",
@@ -1172,6 +1213,7 @@ export default function Arcade() {
                         and comments will be public. Keep personal information
                         out of them.
                       </p>
+                      {s.rehearsal && s.user && <Assent contribution />}
                       {preview && <Preview game={d} />}
                       <div className="actions">
                         <button
@@ -1240,7 +1282,7 @@ export default function Arcade() {
                 the player.
               </small>
             )}
-            {!!game.jam && (
+            {!!game.jam && !s.paused && (
               <a className="jamLink" href="#Jam">
                 <Gamepad2 />
                 Enter the One Button Jam
@@ -1301,27 +1343,34 @@ export default function Arcade() {
                   ? "player"
                   : "players"}
               {game.id > worlds.length && (
-                <button onClick={() => member() && run("report")}>
-                  Report game
-                </button>
+                <button onClick={() => report()}>Report game</button>
               )}
             </div>
             <div className="row">
               <h2 id="discussion" tabIndex={-1}>
                 Discussion ({game.comments})
               </h2>
-              <button onClick={() => topic(!thread)}>
-                {thread ? (
-                  "Cancel"
-                ) : (
-                  <>
-                    <Plus />
-                    New thread
-                  </>
-                )}
-              </button>
+              {!s.paused && (
+                <button onClick={() => topic(!thread)}>
+                  {thread ? (
+                    "Cancel"
+                  ) : (
+                    <>
+                      <Plus />
+                      New thread
+                    </>
+                  )}
+                </button>
+              )}
             </div>
-            {composer()}
+            {s.paused ? (
+              <p>
+                Comments are paused.{" "}
+                <a href="/remove">Report abuse or request removal</a>
+              </p>
+            ) : (
+              composer()
+            )}
             {s.posts
               .filter((p) => !p.parent)
               .map((p) => (
@@ -1329,16 +1378,15 @@ export default function Arcade() {
                   <small>@{p.author}</small>
                   {p.subject && <h3>{p.subject}</h3>}
                   <p>{p.body}</p>
-                  <button onClick={() => to(reply === p.id ? 0 : p.id)}>
-                    {reply === p.id ? "Cancel" : "Reply"}
-                  </button>
-                  <button
-                    className="report"
-                    onClick={() => member() && run("report", { post: p.id })}
-                  >
+                  {!s.paused && (
+                    <button onClick={() => to(reply === p.id ? 0 : p.id)}>
+                      {reply === p.id ? "Cancel" : "Reply"}
+                    </button>
+                  )}
+                  <button className="report" onClick={() => report(p.id)}>
                     Report comment
                   </button>
-                  {reply === p.id && composer(p.id)}
+                  {!s.paused && reply === p.id && composer(p.id)}
                   {s.posts
                     .filter((r) => r.parent === p.id)
                     .reverse()
@@ -1346,11 +1394,7 @@ export default function Arcade() {
                       <blockquote key={r.id}>
                         <small>@{r.author}</small>
                         <p>{r.body}</p>
-                        <button
-                          onClick={() =>
-                            member() && run("report", { post: r.id })
-                          }
-                        >
+                        <button onClick={() => report(r.id)}>
                           Report reply
                         </button>
                       </blockquote>
@@ -1369,14 +1413,17 @@ export default function Arcade() {
           >
             Made by Agnostify
           </a>
-          <a
-            className="newsletter"
-            href="https://agnostify.com/newsletter?utm_source=slopcade&utm_medium=referral"
-            target="_blank"
-            rel="noopener"
-          >
-            Join our newsletter <ArrowUpRight aria-hidden />
-          </a>
+          {(!discover || !s.paused) && (
+            <a
+              className="newsletter"
+              href="https://agnostify.com/newsletter?utm_source=slopcade&utm_medium=referral"
+              target="_blank"
+              rel="noopener"
+            >
+              Join our newsletter <ArrowUpRight aria-hidden />
+            </a>
+          )}
+          {(!discover || s.paused) && <PolicyLinks compact={discover} />}
           {!discover && (
             <a href="https://github.com/agnostify/bitcade">
               <CodeXml /> Slopcade · Free & open source · MIT
@@ -1421,6 +1468,13 @@ export default function Arcade() {
               {mailNotice}
             </p>
           )}
+          {s.paused && auth === "login" && (
+            <p className="fine">
+              New accounts are paused. You can play as a guest.
+            </p>
+          )}
+          <PolicyLinks />
+          {auth === "signup" && s.rehearsal && <Assent />}
           {auth === "signup" && (
             <p className="fine">
               Your handle is public.{" "}
@@ -1536,7 +1590,9 @@ export default function Arcade() {
               Forgot password?
             </button>
           )}
-          {(auth === "signup" || auth === "login" || auth === "forgot") && (
+          {(auth === "signup" ||
+            (auth === "login" && !s.paused) ||
+            auth === "forgot") && (
             <button
               type="button"
               onClick={() => {

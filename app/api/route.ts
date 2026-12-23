@@ -1,5 +1,6 @@
 import { gameLink, maxGameSize, maxCoverLength, imagePrefix } from "../listing";
 import sharp from "sharp";
+import { paused, rehearsal, contributionError } from "./access";
 import { scrypt, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { NextRequest, NextResponse } from "next/server";
@@ -16,6 +17,7 @@ import {
   shareRead,
   startSession,
   publishGame,
+  contribute,
   linkStub,
 } from "./storage";
 const random = () => randomBytes(32).toString("hex");
@@ -98,6 +100,8 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
     return fail("Game not found.", 404);
   if (b) {
     const { action } = b;
+    const blocked = contributionError(action, b.accepted);
+    if (blocked) return fail(blocked, 403);
     if (action === "arena") {
       const op = b.op;
       if (
@@ -199,14 +203,14 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         hash = (await promisify(scrypt)(password, salt, 64)) as Buffer;
       if (action === "signup") {
         if (
-          !(
-            await query(
-              "INSERT INTO users VALUES(?,?,?) ON CONFLICT DO NOTHING",
-              name,
-              salt,
-              hash,
-            )
-          ).changes
+          !(await contribute(
+            "signup",
+            name,
+            "INSERT INTO users VALUES(?,?,?) ON CONFLICT DO NOTHING",
+            name,
+            salt,
+            hash,
+          ))
         )
           return fail("That handle is taken.");
         const source = read("source");
@@ -489,7 +493,9 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
             )))
         )
           return fail("Check your comment or thread.");
-        await query(
+        await contribute(
+          "post",
+          user,
           "INSERT INTO posts(game,author,body,subject,parent,created) VALUES(?,?,?,?,?,?)",
           id,
           user,
@@ -574,6 +580,8 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
       xp,
       id,
       beta,
+      paused,
+      rehearsal,
       uploads,
       ai: !!model,
       posts,

@@ -302,19 +302,6 @@
     "licenseFile": "LICENSE"
   },
   {
-    "slug": "drive",
-    "mobile": false,
-    "title": "Overdrive City",
-    "category": "immersive",
-    "maker": "Weiping Yan",
-    "repo": "appleweiping/overdrive-city",
-    "description": "Pick a car and take a job across town. Play with a mouse and keyboard.",
-    "link": "https://appleweiping.github.io/overdrive-city/",
-    "cover": "drive.jpg",
-    "license": "MIT",
-    "licenseFile": "LICENSE"
-  },
-  {
     "slug": "fluid",
     "mobile": true,
     "title": "WebGL Fluid Simulation",

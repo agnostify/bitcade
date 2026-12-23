@@ -10,7 +10,8 @@ import {
 } from "./storage";
 import { codePattern, roundMs, validScore, type Match } from "../competition";
 
-export const visible = `NOT EXISTS(SELECT 1 FROM hidden WHERE game=g.id AND post=0) ${uploads ? "" : "AND g.html=''"}`;
+// Retire the broken editorial link on old catalogs without changing user data.
+export const visible = `NOT EXISTS(SELECT 1 FROM game_categories WHERE game=g.id AND slug='drive') AND NOT EXISTS(SELECT 1 FROM hidden WHERE game=g.id AND post=0) ${uploads ? "" : "AND g.html=''"}`;
 export const capabilities = ["boards", "duels"]
   .map(
     (k) =>

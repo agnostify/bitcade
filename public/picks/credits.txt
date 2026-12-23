@@ -102,7 +102,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Overdrive City by Weiping Yan
+Retired cover (no longer displayed): Overdrive City by Weiping Yan
 https://github.com/appleweiping/overdrive-city/blob/288fc54a5bb163f4945617639987c0a2dea59e59/docs/screenshots/night.jpg
 
 MIT License

@@ -1,3 +1,4 @@
+import { Assent } from "./Assent";
 import { useRef, useState, useEffect } from "react";
 import {
   ArrowUpRight,
@@ -49,6 +50,7 @@ export function Cartridge() {
 }
 
 type Props = {
+  rehearsal?: boolean;
   source: "upload" | "link" | "studio";
   user: string;
   busy: boolean;
@@ -58,6 +60,7 @@ type Props = {
 };
 
 export function UploadGame({
+  rehearsal,
   source,
   user,
   busy,
@@ -340,6 +343,7 @@ export function UploadGame({
               return;
             publish({
               ...details,
+              accepted: new FormData(e.currentTarget).get("accepted"),
               mode: 0,
               speed: 2,
               ...(linked
@@ -474,6 +478,7 @@ export function UploadGame({
             busy={locked}
             change={(mobile) => edit({ ...details, mobile })}
           />
+          {rehearsal && user && <Assent contribution />}
           <div className="publishRow">
             <p className="helper">
               Only share work you can publish. Your handle and anything you add
