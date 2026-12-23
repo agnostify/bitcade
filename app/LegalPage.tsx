@@ -12,7 +12,7 @@ export function LegalPage({
 }) {
   return (
     <main className="legalPage">
-      <a href="/#Browse">← LoopBadger</a>
+      <a href="/#Browse">← SlopCrate</a>
       <h1>{title}</h1>
       <p className="fine">
         Operated by Case Media Company LLC · Agnostify · Updated {updated}

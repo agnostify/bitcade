@@ -24,7 +24,7 @@ const inbox = createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   const msg = JSON.parse(body);
   assert.equal(req.url, "/mail");
-  assert.equal(msg.from, "LoopBadger <slopcade@agnostify.com>");
+  assert.equal(msg.from, "SlopCrate <slopcade@agnostify.com>");
   assert.equal(req.headers.authorization, undefined);
   if (msg.to[0] === "full@example.test") {
     res.writeHead(429).end();
@@ -113,8 +113,8 @@ try {
   await expect(
     phone.getByRole("heading", { name: "One Button Jam" }),
   ).toBeVisible();
-  await expect(phone).toHaveTitle(/LoopBadger/);
-  await expect(phone.locator("nav .brand")).toHaveText("LoopBadger");
+  await expect(phone).toHaveTitle(/SlopCrate/);
+  await expect(phone.locator("nav .brand")).toHaveText("SlopCrate");
   const signup = phone.getByRole("button", { name: "Sign up", exact: true });
   await phone.evaluate(() => document.fonts.ready);
   for (const width of [320, 366, 381, 401, 431, 451, 390]) {
@@ -130,10 +130,10 @@ try {
   }
   await signup.click();
   const form = phone.locator("dialog");
-  await expect(form.locator(".accountTitle")).toContainText("LoopBadger");
+  await expect(form.locator(".accountTitle")).toContainText("SlopCrate");
   await expect(form.locator(".mascot")).toHaveAttribute(
     "src",
-    "/loopbadger.svg",
+    "/slopcrate.svg",
   );
   await expect(form.getByLabel("Email (optional)")).toBeVisible();
   await phone.screenshot({ path: "test-results/registration.png" });
@@ -148,13 +148,13 @@ try {
   const verification = delivered[0];
   assert.deepEqual(verification.to, [email]);
   assert.equal(typeof verification.html, "string");
-  assert.equal(verification.subject, "Your LoopBadger verification code");
+  assert.equal(verification.subject, "Your SlopCrate verification code");
   const links = ["https://agnostify.com/", "https://agnostify.com/newsletter"];
   assert.ok(verification.text.split("\n").includes(code()));
   for (const link of links)
     assert.ok(verification.text.split("\n").includes(link));
   for (const body of [verification.text, verification.html]) {
-    assert.match(body, /Enter this code in LoopBadger for @tester/);
+    assert.match(body, /Enter this code in SlopCrate for @tester/);
     assert.doesNotMatch(
       body.replaceAll("https://slopcade.agnostify.com/", ""),
       /Bitcade|Slopcade/i,
@@ -166,9 +166,9 @@ try {
     viewport: { width: 320, height: 600 },
   });
   await message.route("**/*", (route) =>
-    route.request().url() === "https://slopcade.agnostify.com/loopbadger.png"
+    route.request().url() === "https://slopcade.agnostify.com/slopcrate.png"
       ? route.fulfill({
-          path: "public/loopbadger.png",
+          path: "public/slopcrate.png",
           contentType: "image/png",
         })
       : route.abort(),
@@ -176,7 +176,7 @@ try {
   await message.setContent(verification.html);
   assert.ok(
     await message
-      .getByAltText("LoopBadger")
+      .getByAltText("SlopCrate")
       .evaluate((img) => img.naturalWidth > 0),
   );
   const digits = message.getByText(code(), { exact: true });
@@ -187,7 +187,7 @@ try {
     code(),
   );
   const logo = await message.locator("img").getAttribute("src");
-  assert.equal(logo, "https://slopcade.agnostify.com/loopbadger.png");
+  assert.equal(logo, "https://slopcade.agnostify.com/slopcrate.png");
   assert.equal((await fetch(base + new URL(logo).pathname)).status, 200);
   assert.deepEqual(
     await message
@@ -245,8 +245,8 @@ try {
   await login.locator(".primary").click();
   await login.getByLabel("Eight-digit code").waitFor();
   assert.equal(delivered.length, 2);
-  assert.equal(delivered.at(-1).subject, "Reset your LoopBadger password");
-  assert.match(delivered.at(-1).text, /Your LoopBadger code/);
+  assert.equal(delivered.at(-1).subject, "Reset your SlopCrate password");
+  assert.match(delivered.at(-1).text, /Your SlopCrate code/);
   assert.equal(delivered.at(-1).html, undefined);
   assert.doesNotMatch(delivered.at(-1).text, /agnostify|newsletter/i);
   await login.getByRole("button", { name: "Close" }).click();
@@ -360,8 +360,8 @@ try {
   for (const name of [
     "slopcade",
     "bitcade_jam",
-    "loopbadger",
-    "loopbadger_jam",
+    "slopcrate",
+    "slopcrate_jam",
   ]) {
     await exec(
       `INSERT INTO users SELECT '${name}',salt,hash FROM users WHERE name='tester'`,

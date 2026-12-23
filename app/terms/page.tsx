@@ -1,6 +1,6 @@
 import { LegalPage } from "../LegalPage";
 import { contact } from "../policy";
-export const metadata = { title: "Terms | LoopBadger" };
+export const metadata = { title: "Terms | SlopCrate" };
 
 export default function Terms() {
   return (
@@ -27,7 +27,7 @@ export default function Terms() {
         The license ends when we remove the submission, except for technical
         copies pending deletion and records we must retain by law. You can{" "}
         <a href="/remove">request removal</a> or{" "}
-        <a href={`mailto:${contact}?subject=LoopBadger%20appeal`}>
+        <a href={`mailto:${contact}?subject=SlopCrate%20appeal`}>
           appeal a decision
         </a>
         .

@@ -123,7 +123,7 @@ try {
     await p.goto(root + "/#Discover");
     await expect(headline).toHaveText("Skybound");
     await expect(p.locator(".reel:not([inert]) .maker")).toHaveText(
-      "LoopBadger",
+      "SlopCrate",
     );
   };
   const next = async (name) => {
@@ -623,10 +623,10 @@ try {
   await search.fill("bitcade_jam");
   await expect(cards).toHaveCount(2);
   await expect(
-    cards.getByText("LoopBadger Jam", { exact: true }),
+    cards.getByText("SlopCrate Jam", { exact: true }),
   ).toBeVisible();
   await expect(cards.getByText("@bitcade_jam", { exact: true })).toBeVisible();
-  await search.fill("LoopBadger Jam");
+  await search.fill("SlopCrate Jam");
   await expect(cards).toHaveCount(1);
   await expect(cards).toContainText("Orbit Skip");
   await search.fill("bitcade");

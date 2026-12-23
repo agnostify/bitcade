@@ -1,6 +1,6 @@
 import { LegalPage } from "../LegalPage";
 import { contact } from "../policy";
-export const metadata = { title: "Copyright | LoopBadger" };
+export const metadata = { title: "Copyright | SlopCrate" };
 
 export default function Copyright() {
   return (
@@ -8,7 +8,7 @@ export default function Copyright() {
       <p>
         To report a game, cover, link or comment that infringes your copyright,
         email{" "}
-        <a href={`mailto:${contact}?subject=LoopBadger%20copyright`}>
+        <a href={`mailto:${contact}?subject=SlopCrate%20copyright`}>
           {contact}
         </a>
         . You can write without signing in.

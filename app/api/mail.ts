@@ -80,8 +80,8 @@ export async function requestCode(
     if (!allowed.changes) throw Error();
     const message = reset
       ? {
-          subject: "Reset your LoopBadger password",
-          text: `Your LoopBadger code is ${code}. Enter it within 10 minutes to reset the password for @${name}. If you didn’t request this, ignore this message.`,
+          subject: "Reset your SlopCrate password",
+          text: `Your SlopCrate code is ${code}. Enter it within 10 minutes to reset the password for @${name}. If you didn’t request this, ignore this message.`,
         }
       : verificationEmail(name, code);
     const response = await fetch(
@@ -97,7 +97,7 @@ export async function requestCode(
             : {}),
         },
         body: JSON.stringify({
-          from: "LoopBadger <slopcade@agnostify.com>",
+          from: "SlopCrate <slopcade@agnostify.com>",
           to: [email],
           ...message,
         }),

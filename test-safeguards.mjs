@@ -98,13 +98,13 @@ try {
       title: "Original",
       description: "Tap to jump.",
     };
-    const accepted = "2026-12-22-loopbadger";
+    const accepted = "2026-12-22-slopcrate";
     assert.equal((await post(signup)).status(), 403);
     assert.equal(
       (await post({ ...signup, accepted: "2026-12-22" })).status(),
       403,
     );
-    for (const name of ["LoopBadger", "LOOPBADGER_Jam"]) {
+    for (const name of ["SlopCrate", "SLOPCRATE_Jam"]) {
       const reserved = await post({ ...signup, name, accepted });
       assert.equal(reserved.status(), 400);
       assert.match((await reserved.json()).error, /reserved/);
@@ -197,18 +197,18 @@ try {
     for (const path of ["privacy", "remove", "terms", "dmca"]) {
       const resp = await p.goto(root + "/" + path);
       assert.equal(resp.status(), 200);
-      await expect(p).toHaveTitle(/LoopBadger$/);
+      await expect(p).toHaveTitle(/SlopCrate$/);
       await expect(p.locator("main")).not.toContainText(/Slopcade/i);
       await expect(
-        p.getByRole("link", { name: "← LoopBadger" }),
+        p.getByRole("link", { name: "← SlopCrate" }),
       ).toHaveAttribute("href", "/#Browse");
       if (path === "terms")
         await expect(
           p.getByRole("link", { name: "appeal a decision" }),
-        ).toHaveAttribute("href", /^mailto:.+\?subject=LoopBadger%20appeal$/);
+        ).toHaveAttribute("href", /^mailto:.+\?subject=SlopCrate%20appeal$/);
       if (path === "remove")
         await expect(
-          p.locator("a[href*='subject=Urgent%20LoopBadger%20removal']"),
+          p.locator("a[href*='subject=Urgent%20SlopCrate%20removal']"),
         ).toBeVisible();
       await expect(p.locator("main h1")).toBeVisible();
       assert.ok(
@@ -225,10 +225,10 @@ try {
     await expect(p.getByText("Submissions are paused")).toBeVisible();
     await p.goto(root + "/#Discover");
     await expect(p.locator(".reels")).toBeVisible();
-    await expect(p.locator("nav .brand")).toHaveText("LoopBadger");
+    await expect(p.locator("nav .brand")).toHaveText("SlopCrate");
     for (const [rel, asset] of [
-      ["icon", "/loopbadger.svg"],
-      ["apple-touch-icon", "/loopbadger-apple.png"],
+      ["icon", "/slopcrate.svg"],
+      ["apple-touch-icon", "/slopcrate-apple.png"],
     ]) {
       await expect(p.locator(`link[rel="${rel}"]`)).toHaveAttribute(
         "href",

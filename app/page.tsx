@@ -144,7 +144,7 @@ function Logo() {
   return (
     <img
       className="mascot"
-      src="/loopbadger.svg"
+      src="/slopcrate.svg"
       width="40"
       height="40"
       alt=""
@@ -263,7 +263,7 @@ export default function Arcade() {
     );
     a.download =
       (title.trim().replace(/[^a-z0-9_-]/gi, "-") || "my-game") +
-      ".loopbadger.json";
+      ".slopcrate.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -697,7 +697,7 @@ export default function Arcade() {
         <nav>
           <a className="brand" href="#Discover" onClick={() => search("")}>
             <Logo />
-            LoopBadger
+            SlopCrate
           </a>
           <div className="links">
             <a
@@ -880,7 +880,7 @@ export default function Arcade() {
                 </div>
                 {sort === 0 && <Popular filter={filter} query={q} />}
                 {sort === 0 && list.length > 0 && (
-                  <h3 className="localTitle">On LoopBadger</h3>
+                  <h3 className="localTitle">On SlopCrate</h3>
                 )}
                 <div className="cards">
                   {list.map((g) => (
@@ -906,7 +906,7 @@ export default function Arcade() {
                 </div>
                 {!list.length && (
                   <p>
-                    No matches on LoopBadger.{" "}
+                    No matches on SlopCrate.{" "}
                     {q ? (
                       <button onClick={() => search("")}>Clear search</button>
                     ) : (
@@ -1084,7 +1084,7 @@ export default function Arcade() {
                         <input
                           type="file"
                           accept=".json"
-                          aria-label="Import LoopBadger game"
+                          aria-label="Import SlopCrate game"
                           onChange={(e) => openDraft(e.target.files?.[0])}
                         />
                       </label>
@@ -1298,7 +1298,7 @@ export default function Arcade() {
               <div className="externalGame">
                 {cover(game)}
                 <p>
-                  This game opens outside LoopBadger on{" "}
+                  This game opens outside SlopCrate on{" "}
                   <b>{new URL(game.link).host}</b>.
                 </p>
                 <a
@@ -1413,7 +1413,7 @@ export default function Arcade() {
         )}
         <footer>
           <a
-            href="https://agnostify.com/?utm_source=loopbadger&utm_medium=referral"
+            href="https://agnostify.com/?utm_source=slopcrate&utm_medium=referral"
             target="_blank"
             rel="noopener"
           >
@@ -1422,7 +1422,7 @@ export default function Arcade() {
           {(!discover || !s.paused) && (
             <a
               className="newsletter"
-              href="https://agnostify.com/newsletter?utm_source=loopbadger&utm_medium=referral"
+              href="https://agnostify.com/newsletter?utm_source=slopcrate&utm_medium=referral"
               target="_blank"
               rel="noopener"
             >
@@ -1432,7 +1432,7 @@ export default function Arcade() {
           {(!discover || s.paused) && <PolicyLinks compact={discover} />}
           {!discover && (
             <a href="https://github.com/agnostify/bitcade">
-              <CodeXml /> LoopBadger · Free & open source · MIT
+              <CodeXml /> SlopCrate · Free & open source · MIT
             </a>
           )}
         </footer>
@@ -1446,7 +1446,7 @@ export default function Arcade() {
           <div className="accountTitle">
             <Logo />
             <div>
-              <span>LoopBadger</span>
+              <span>SlopCrate</span>
               <h2 id="account-title">
                 {
                   (

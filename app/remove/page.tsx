@@ -1,7 +1,7 @@
 import { LegalPage } from "../LegalPage";
 import { contact } from "../policy";
 export const metadata = {
-  title: "Report abuse or request removal | LoopBadger",
+  title: "Report abuse or request removal | SlopCrate",
 };
 
 export default function Removal() {
@@ -9,7 +9,7 @@ export default function Removal() {
     <LegalPage contactInBody title="Report abuse or request removal">
       <p>
         Email{" "}
-        <a href={`mailto:${contact}?subject=LoopBadger%20removal`}>{contact}</a>{" "}
+        <a href={`mailto:${contact}?subject=SlopCrate%20removal`}>{contact}</a>{" "}
         with the page link, game title or comment location and what happened.
         Anyone can report a problem without an account. Never send the image,
         video, password or a copy of the game.
@@ -18,7 +18,7 @@ export default function Removal() {
       <p>
         If an image shows you, including an altered or AI-generated image, you
         or your authorized representative can{" "}
-        <a href={`mailto:${contact}?subject=Urgent%20LoopBadger%20removal`}>
+        <a href={`mailto:${contact}?subject=Urgent%20SlopCrate%20removal`}>
           request urgent removal by email
         </a>
         .

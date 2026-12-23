@@ -1,5 +1,5 @@
 import { LegalPage } from "../LegalPage";
-export const metadata = { title: "Privacy | LoopBadger" };
+export const metadata = { title: "Privacy | SlopCrate" };
 
 export default function Privacy() {
   return (

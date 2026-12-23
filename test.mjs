@@ -63,7 +63,7 @@ try {
     console.log("AI generated a playable preview");
   }
   await a.getByText("Import or export a Studio game").click();
-  await a.getByLabel("Import LoopBadger game").setInputFiles({
+  await a.getByLabel("Import SlopCrate game").setInputFiles({
     name: "forest.bitcade.json",
     mimeType: "application/json",
     buffer: Buffer.from(
@@ -81,11 +81,11 @@ try {
   const exported = a.waitForEvent("download");
   await a.getByText("Export game", { exact: true }).click();
   const file = await exported;
-  expect(file.suggestedFilename()).toBe("Forest-Dash.loopbadger.json");
+  expect(file.suggestedFilename()).toBe("Forest-Dash.slopcrate.json");
   const buffer = readFileSync(await file.path());
   expect(JSON.parse(buffer).format).toBe("bitcade/1");
   // Files created with the alternate format identifier still open.
-  await a.getByLabel("Import LoopBadger game").setInputFiles({
+  await a.getByLabel("Import SlopCrate game").setInputFiles({
     name: "another.slopcade.json",
     mimeType: "application/json",
     buffer: Buffer.from(
@@ -97,7 +97,7 @@ try {
     ),
   });
   await expect(a.getByLabel("Game title")).toHaveValue("Another game");
-  await a.getByLabel("Import LoopBadger game").setInputFiles({
+  await a.getByLabel("Import SlopCrate game").setInputFiles({
     name: file.suggestedFilename(),
     mimeType: "application/json",
     buffer,
