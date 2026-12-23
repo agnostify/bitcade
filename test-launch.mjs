@@ -116,10 +116,18 @@ try {
   await expect(phone).toHaveTitle(/LoopBadger/);
   await expect(phone.locator("nav .brand")).toHaveText("LoopBadger");
   const signup = phone.getByRole("button", { name: "Sign up", exact: true });
-  const brand = await phone.locator("nav .brand").boundingBox();
-  const button = await signup.boundingBox();
-  assert.equal(button.y, brand.y, "Sign up must stay next to the logo");
-  assert.ok(button.x + button.width <= 390);
+  await phone.evaluate(() => document.fonts.ready);
+  for (const width of [320, 366, 381, 401, 431, 451, 390]) {
+    await phone.setViewportSize({ width, height: 844 });
+    const brand = await phone.locator("nav .brand").boundingBox();
+    const button = await signup.boundingBox();
+    assert.equal(
+      button.y,
+      brand.y,
+      "Sign up must stay next to the logo at " + width,
+    );
+    assert.ok(button.x + button.width <= width);
+  }
   await signup.click();
   const form = phone.locator("dialog");
   await expect(form.locator(".accountTitle")).toContainText("LoopBadger");
