@@ -319,8 +319,9 @@ export default function Arcade() {
     featured = eligible.filter((g) => g.pick),
     first =
       eligible.find((g) => g.id === startAt) ||
-      featured[0] ||
+      // Open on a game that plays right here, not one that leaves the site.
       startersFirst[0] ||
+      featured[0] ||
       community[0],
     feed = first
       ? [
@@ -693,6 +694,36 @@ export default function Arcade() {
       </button>
     </form>
   );
+  const details = game && (
+    <>
+      <GameCredit game={game} />
+      <div className="deviceSummary">
+        <DeviceLabel mobile={!!game.mobile} />
+        {s.user === game.author &&
+        (game.uploaded || game.link) &&
+        !game.pick ? (
+          <DeviceSettings
+            key={game.id}
+            busy={busy}
+            mobile={!!game.mobile}
+            save={(mobile) => run("devices", { mobile })}
+          />
+        ) : null}
+      </div>
+      {!!game.uploaded && (
+        <small>
+          Community game. Never enter passwords or personal information in the
+          player.
+        </small>
+      )}
+      {!!game.jam && !s.paused && (
+        <a className="jamLink" href="#Jam">
+          <Gamepad2 />
+          Enter the One Button Jam
+        </a>
+      )}
+    </>
+  );
   return (
     <>
       <header className={discover ? "feedHeader" : undefined}>
@@ -849,35 +880,41 @@ export default function Arcade() {
             )}
             <div
               className={
-                "columns" + (ranked.some((g) => g.players) ? "" : " unranked")
+                "columns" +
+                (ranked.some((g) => g.players) ? "" : " unranked") +
+                (q ? " searching" : "")
               }
             >
               <section>
                 <div className="row heading">
                   <h2>{q ? "Search results" : "Explore games"}</h2>
-                  <button
-                    disabled={!list.length}
-                    onClick={() =>
-                      open(list[Math.floor(Math.random() * list.length)])
-                    }
-                  >
-                    <Shuffle />
-                    Surprise me
-                  </button>
                 </div>
                 <div className="browseFilters">
                   <Categories value={filter} change={filterGames} />
-                  <div className="tabs" role="group" aria-label="Sort games">
-                    {["Most popular", "Newest", "Most liked"].map((t, i) => (
-                      <button
-                        key={t}
-                        className={sort === i ? "selected" : ""}
-                        aria-pressed={sort === i}
-                        onClick={() => sortBy(i)}
-                      >
-                        {t}
-                      </button>
-                    ))}
+                  <div className="sortRow">
+                    <div className="tabs" role="group" aria-label="Sort games">
+                      {["Most popular", "Newest", "Most liked"].map((t, i) => (
+                        <button
+                          key={t}
+                          className={sort === i ? "selected" : ""}
+                          aria-pressed={sort === i}
+                          onClick={() => sortBy(i)}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      className="surprise"
+                      aria-label="Surprise me"
+                      disabled={!list.length}
+                      onClick={() =>
+                        open(list[Math.floor(Math.random() * list.length)])
+                      }
+                    >
+                      <Shuffle />
+                      <span>Surprise me</span>
+                    </button>
                   </div>
                 </div>
                 {sort === 0 && <Popular filter={filter} query={q} />}
@@ -1268,22 +1305,25 @@ export default function Arcade() {
               {game.title}
             </h2>
             {game.link ? (
-              <div className="externalGame">
-                {cover(game)}
-                <p>
-                  This game opens outside SlopCrate on{" "}
-                  <b>{new URL(game.link).host}</b>.
-                </p>
-                <a
-                  href={game.link}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow ugc"
-                  className="primary"
-                  onClick={() => visit(game)}
-                >
-                  Open game page <ArrowUpRight />
-                </a>
-              </div>
+              <>
+                <div className="externalGame">
+                  {cover(game)}
+                  <p>
+                    This game opens outside SlopCrate on{" "}
+                    <b>{new URL(game.link).host}</b>.
+                  </p>
+                  <a
+                    href={game.link}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow ugc"
+                    className="primary"
+                    onClick={() => visit(game)}
+                  >
+                    Open game page <ArrowUpRight />
+                  </a>
+                </div>
+                {details}
+              </>
             ) : (
               <Arena
                 key={game.id + ":" + page}
@@ -1303,33 +1343,9 @@ export default function Arcade() {
                 stop={() => play(false)}
                 member={member}
                 save={(opts) => run("settings", opts)}
-              />
-            )}
-            <GameCredit game={game} />
-            <div className="deviceSummary">
-              <DeviceLabel mobile={!!game.mobile} />
-              {s.user === game.author &&
-              (game.uploaded || game.link) &&
-              !game.pick ? (
-                <DeviceSettings
-                  key={game.id}
-                  busy={busy}
-                  mobile={!!game.mobile}
-                  save={(mobile) => run("devices", { mobile })}
-                />
-              ) : null}
-            </div>
-            {!!game.uploaded && (
-              <small>
-                Community game. Never enter passwords or personal information in
-                the player.
-              </small>
-            )}
-            {!!game.jam && !s.paused && (
-              <a className="jamLink" href="#Jam">
-                <Gamepad2 />
-                Enter the One Button Jam
-              </a>
+              >
+                {details}
+              </Arena>
             )}
             <div className="row gameStats">
               <button

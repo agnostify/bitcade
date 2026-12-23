@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   Check,
@@ -26,6 +26,7 @@ type Props = {
   stop: () => void;
   member: () => boolean;
   save: (options: Options) => Promise<unknown>;
+  children?: ReactNode;
 };
 
 export function Arena({
@@ -40,6 +41,7 @@ export function Arena({
   stop,
   member,
   save,
+  children,
 }: Props) {
   const [panel, show] = useState(!!invite),
     [code, enter] = useState(invite),
@@ -151,10 +153,11 @@ export function Arena({
             <button className="launch" disabled={busy} onClick={launch}>
               <img className="cover" src={coverURL(game)} alt="" />
               <span className="primary">
-                <Play /> Play now
+                <Play fill="currentColor" /> Play now
               </span>
             </button>
           )}
+          {children}
           {!!game.duels && (
             <div className="duelMenu">
               <button

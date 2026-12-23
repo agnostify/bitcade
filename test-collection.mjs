@@ -242,7 +242,7 @@ try {
   await stop();
   local.exec("DROP TABLE bitcade_v6; DROP TABLE bitcade_v7");
   assert.equal((await start()).games.length, initial.games.length);
-  // The first mobile pick leads Discover. City reuses the member's older ID.
+  // The first mobile pick is the first listing in Discover. City reuses the member's older ID.
   const lead = initial.games.find((g) => g.pick && g.mobile && g.id !== 9);
   assert.equal(
     lead.pick,
@@ -266,10 +266,9 @@ try {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const title = page.locator(".gameCaption h1");
   await page.goto(root);
-  await expect(title).toHaveText(lead.title);
-  await expect(page.locator(".reel:not([inert]) .maker")).toHaveText(
-    "By " + picks.find((p) => p.slug === lead.pick).maker,
-  );
+  // A game that plays here opens the feed. Listings that leave come after.
+  await expect(title).toHaveText("Skybound");
+  await expect(page.locator(".openOffsite")).toHaveCount(0);
   await expect(page.locator(".reel")).toHaveCount(
     initial.games.filter((g) => g.mobile).length,
   );
@@ -277,6 +276,13 @@ try {
   await expect(page.locator(".upNext strong")).toHaveText("Old title");
   await expect(page.locator(".reel").nth(1).locator(".cardTitle")).toHaveText(
     "Old title",
+  );
+  await button("Next game").click();
+  await expect(title).toHaveText("Old title");
+  await button("Next game").click();
+  await expect(title).toHaveText(lead.title);
+  await expect(page.locator(".reel:not([inert]) .maker")).toHaveText(
+    "By " + picks.find((p) => p.slug === lead.pick).maker,
   );
   await expect(page.locator(".openOffsite")).toHaveAttribute("href", lead.link);
   await expect(page.locator(".openOffsite")).toHaveAttribute(
@@ -332,12 +338,12 @@ try {
   const reels = page.locator(".reels");
   await reels.evaluate((el) => {
     el.addEventListener("scrollend", (e) => e.stopImmediatePropagation(), true);
-    el.scrollTop = 5 * el.clientHeight;
+    el.scrollTop = 7 * el.clientHeight;
   });
   await expect(
-    page.locator(".reel").nth(5).locator(".cardTitle"),
+    page.locator(".reel").nth(7).locator(".cardTitle"),
   ).toBeInViewport();
-  await expect(page.locator(".reel").nth(6).locator(".scene")).toHaveCSS(
+  await expect(page.locator(".reel").nth(8).locator(".scene")).toHaveCSS(
     "background-image",
     /picks/,
   );
@@ -345,7 +351,7 @@ try {
   await expect(page.locator(".feedActions")).toHaveCount(1);
   await expect(page.locator("iframe,canvas")).toHaveCount(0);
   await reels.evaluate((el) => {
-    el.scrollTop = 0;
+    el.scrollTop = 2 * el.clientHeight;
   });
   await expect(title).toBeInViewport();
   await button("3D worlds").click();

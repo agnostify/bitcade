@@ -95,19 +95,7 @@ export function Popular({
           Full chart <ArrowUpRight />
         </a>
       </div>
-      <div className="chartIntro">
-        <p>
-          Selected free arcade games, ranked by itch.io. Open there to play.
-        </p>
-        <label>
-          <input
-            type="checkbox"
-            checked={touchOnly}
-            onChange={(e) => setTouchOnly(e.target.checked)}
-          />
-          Touch controls only
-        </label>
-      </div>
+      <p>Selected free arcade games, ranked by itch.io. Open there to play.</p>
       {!visible.length && (
         <p role="status">No matching picks list touch controls.</p>
       )}
@@ -136,15 +124,25 @@ export function Popular({
             </a>
           ))}
       </div>
-      {visible.length > 6 && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => expand(!expanded)}
-        >
-          {expanded ? "Show fewer" : "Show all " + visible.length + " picks"}
-        </button>
-      )}
+      <div className="chartFoot">
+        {visible.length > 6 && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => expand(!expanded)}
+          >
+            {expanded ? "Show fewer" : "Show all " + visible.length + " picks"}
+          </button>
+        )}
+        <label>
+          <input
+            type="checkbox"
+            checked={touchOnly}
+            onChange={(e) => setTouchOnly(e.target.checked)}
+          />
+          Touch controls only
+        </label>
+      </div>
     </section>
   );
 }
