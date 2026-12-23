@@ -139,36 +139,36 @@ try {
     INSERT INTO listings VALUES(911,'https://appleweiping.github.io/overdrive-city/','');`;
     if (postgres) await pg.exec(prior);
     else db.exec(prior);
-    if (postgres) {
+    if (postgres)
       await pg.exec(
         "ALTER TABLE arcade_acceptance ADD CONSTRAINT blockreceipt CHECK (false) NOT VALID",
       );
-      assert.equal(
-        (await post({ ...publish, title: "Rollback", accepted })).status(),
-        503,
-      );
-      assert.equal(
-        (await pg.query("SELECT id FROM games WHERE title='Rollback'")).rows
-          .length,
-        0,
-      );
-      await pg.exec(
-        "ALTER TABLE arcade_acceptance DROP CONSTRAINT blockreceipt",
-      );
-    } else {
+    else
       db.exec(
         "CREATE TRIGGER blockreceipt BEFORE INSERT ON arcade_acceptance BEGIN SELECT RAISE(ABORT, 'test'); END;",
       );
-      assert.equal(
-        (await post({ ...publish, title: "Rollback", accepted })).status(),
-        503,
-      );
-      assert.equal(
-        db.prepare("SELECT id FROM games WHERE title='Rollback'").get(),
-        undefined,
-      );
-      db.exec("DROP TRIGGER blockreceipt");
+    for (const body of [
+      { ...publish, title: "Rollback" },
+      { ...comment, body: "Rollback" },
+      { ...signup, name: "rollback" },
+    ]) {
+      assert.equal((await post({ ...body, accepted })).status(), 503);
     }
+    for (const check of [
+      "SELECT id FROM games WHERE title='Rollback'",
+      "SELECT id FROM posts WHERE body='Rollback'",
+      "SELECT name FROM users WHERE name='rollback'",
+    ]) {
+      const rows = postgres
+        ? (await pg.query(check)).rows
+        : db.prepare(check).all();
+      assert.equal(rows.length, 0);
+    }
+    if (postgres)
+      await pg.exec(
+        "ALTER TABLE arcade_acceptance DROP CONSTRAINT blockreceipt",
+      );
+    else db.exec("DROP TRIGGER blockreceipt");
     const next = await start(postgres, true);
     assert.equal(next.games.length, state.games.length + 1);
     assert.ok(next.games.some((g) => g.id === game));
@@ -192,6 +192,10 @@ try {
     for (const path of ["privacy", "remove", "terms", "dmca"]) {
       const resp = await p.goto(root + "/" + path);
       assert.equal(resp.status(), 200);
+      if (path === "terms")
+        await expect(
+          p.getByRole("link", { name: "appeal a decision" }),
+        ).toHaveAttribute("href", /^mailto:.+\?subject=Slopcade%20appeal$/);
       if (path === "remove")
         await expect(
           p.locator("a[href*='subject=Urgent%20Slopcade%20removal']"),

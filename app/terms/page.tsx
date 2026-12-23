@@ -1,4 +1,5 @@
 import { LegalPage } from "../LegalPage";
+import { contact } from "../policy";
 export const metadata = { title: "Terms | Slopcade" };
 
 export default function Terms() {
@@ -25,7 +26,11 @@ export default function Terms() {
       <p>
         The license ends when we remove the submission, except for technical
         copies pending deletion and records we must retain by law. You can{" "}
-        <a href="/remove">request removal</a> or appeal a decision.
+        <a href="/remove">request removal</a> or{" "}
+        <a href={`mailto:${contact}?subject=Slopcade%20appeal`}>
+          appeal a decision
+        </a>
+        .
       </p>
       <h2>Play and community</h2>
       <p>
