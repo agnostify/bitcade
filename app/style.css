@@ -1715,12 +1715,6 @@ details[open].options > summary::after {
   border-color: var(--lime);
   background: #20232b;
 }
-.chartGrid b {
-  font-variant-numeric: tabular-nums;
-  min-width: 32px;
-  color: var(--lime);
-  text-align: center;
-}
 .chartGrid i {
   display: grid;
   place-items: center;

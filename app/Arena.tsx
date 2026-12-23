@@ -85,112 +85,120 @@ export function Arena({
     history.replaceState(null, "", "#game/" + game.id);
     refresh();
   }
+  // While someone plays or sets up a duel, the game takes the full width.
+  const resting = !match && !playing && !(panel && !!game.duels);
   return (
-    <>
-      {match ? (
-        <Duel
-          game={game}
-          html={match.file}
-          user={user}
-          initial={match.room}
-          onClose={close}
-          refresh={refresh}
-        />
-      ) : (
-        <>
-          {panel && !!game.duels ? (
-            <div className="roomPanel">
-              <h3>60-second duel</h3>
-              <p>Take as many runs as you like. Highest single score wins.</p>
-              {!user && <small>Both players need a free account.</small>}
-              <form
-                className="join"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void begin("join");
-                }}
-              >
-                <input
-                  aria-label="Room code"
-                  placeholder="Room code"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  maxLength={8}
-                  value={code}
-                  onChange={(e) => enter(e.target.value.trim().toUpperCase())}
-                />
-                <button
-                  className={invite ? "primary" : "secondary"}
-                  disabled={pending || busy || !codePattern.test(code)}
-                >
-                  Join room <ArrowRight />
-                </button>
-              </form>
-              <button
-                className={invite ? "secondary" : "primary"}
-                disabled={pending || busy}
-                onClick={() => begin("create")}
-              >
-                <Gamepad2 /> Create room
-              </button>
-              {issue && <p role="alert">{issue}</p>}
-            </div>
-          ) : playing ? (
-            <>
-              <Solo
-                game={game}
-                user={user}
-                html={html}
-                refresh={refresh}
-                signIn={() => {
-                  stop();
-                  member();
-                }}
+    <div className={resting ? "gameLead" : undefined}>
+      <div>
+        {match ? (
+          <Duel
+            game={game}
+            html={match.file}
+            user={user}
+            initial={match.room}
+            onClose={close}
+            refresh={refresh}
+          />
+        ) : panel && !!game.duels ? (
+          <div className="roomPanel">
+            <h3>60-second duel</h3>
+            <p>Take as many runs as you like. Highest single score wins.</p>
+            {!user && <small>Both players need a free account.</small>}
+            <form
+              className="join"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void begin("join");
+              }}
+            >
+              <input
+                aria-label="Room code"
+                placeholder="Room code"
+                autoCapitalize="characters"
+                spellCheck={false}
+                maxLength={8}
+                value={code}
+                onChange={(e) => enter(e.target.value.trim().toUpperCase())}
               />
-              <button onClick={stop}>Stop game</button>
-            </>
-          ) : (
-            <button className="launch" disabled={busy} onClick={launch}>
-              <img className="cover" src={coverURL(game)} alt="" />
-              <span className="primary">
-                <Play fill="currentColor" /> Play now
-              </span>
-            </button>
-          )}
-          {children}
-          {!!game.duels && (
-            <div className="duelMenu">
               <button
-                aria-expanded={panel}
-                className={panel ? "active" : ""}
-                onClick={() => {
-                  if (panel) close();
-                  else {
-                    stop();
-                    show(true);
-                  }
-                }}
-                disabled={pending || busy}
+                className={invite ? "primary" : "secondary"}
+                disabled={pending || busy || !codePattern.test(code)}
               >
-                {panel ? (
-                  <>
-                    <X /> Cancel duel
-                  </>
-                ) : (
-                  <>
-                    <Users /> Play a friend <span>1v1</span>
-                  </>
-                )}
+                Join room <ArrowRight />
               </button>
-            </div>
-          )}
-        </>
-      )}
-      {!!game.boards && <Scores id={game.id} user={user} revision={revision} />}
-      {!match && !playing && user === game.author && (
-        <Settings game={game} save={save} busy={busy} />
-      )}
-    </>
+            </form>
+            <button
+              className={invite ? "secondary" : "primary"}
+              disabled={pending || busy}
+              onClick={() => begin("create")}
+            >
+              <Gamepad2 /> Create room
+            </button>
+            {issue && <p role="alert">{issue}</p>}
+          </div>
+        ) : playing ? (
+          <>
+            <Solo
+              game={game}
+              user={user}
+              html={html}
+              refresh={refresh}
+              signIn={() => {
+                stop();
+                member();
+              }}
+            />
+            <button onClick={stop}>Stop game</button>
+          </>
+        ) : (
+          <button className="launch" disabled={busy} onClick={launch}>
+            <img className="cover" src={coverURL(game)} alt="" />
+            <span className="primary">
+              <Play fill="currentColor" /> Play now
+            </span>
+          </button>
+        )}
+      </div>
+      <div className="gameAbout">
+        {!match && (
+          <>
+            {children}
+            {!!game.duels && (
+              <div className="duelMenu">
+                <button
+                  aria-expanded={panel}
+                  className={panel ? "active" : ""}
+                  onClick={() => {
+                    if (panel) close();
+                    else {
+                      stop();
+                      show(true);
+                    }
+                  }}
+                  disabled={pending || busy}
+                >
+                  {panel ? (
+                    <>
+                      <X /> Cancel duel
+                    </>
+                  ) : (
+                    <>
+                      <Users /> Play a friend <span>1v1</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+        {!!game.boards && (
+          <Scores id={game.id} user={user} revision={revision} />
+        )}
+        {!match && !playing && user === game.author && (
+          <Settings game={game} save={save} busy={busy} />
+        )}
+      </div>
+    </div>
   );
 }
 

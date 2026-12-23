@@ -83,6 +83,12 @@ function GameCaption({
           )}
         </p>
       )}
+      {!playing && !!game.uploaded && (
+        <small className="communityNotice">
+          Community game. Never enter passwords or personal information in the
+          player.
+        </small>
+      )}
       {error && (
         <span role="alert">
           <CircleAlert />
@@ -211,12 +217,6 @@ function GameStage({
             }}
             autoStart
           />
-        )}
-        {!playing && !!game.uploaded && (
-          <small className="communityNotice">
-            Community game. Never enter passwords or personal information in the
-            player.
-          </small>
         )}
         <GameCaption
           game={game}

@@ -636,8 +636,15 @@ export default function Arcade() {
       </div>
       <div className="info">
         <strong>{g.title}</strong>
-        <small className="by">{byline(g)}</small>
-        <DeviceLabel mobile={!!g.mobile} />
+        {byline(g) === "SlopCrate" ? (
+          // Our own games all share a maker and play everywhere, so say what each one is.
+          <small className="hook">{g.description}</small>
+        ) : (
+          <>
+            <small className="by">{byline(g)}</small>
+            <DeviceLabel mobile={!!g.mobile} />
+          </>
+        )}
         {!!(g.players || g.likes || g.comments) && stats(g)}
       </div>
     </button>
@@ -952,9 +959,7 @@ export default function Arcade() {
                 {sort === 0 && list.length > 0 && (
                   <h3 className="localTitle">On SlopCrate</h3>
                 )}
-                <div className="cards">
-                  {list.map(card)}
-                </div>
+                <div className="cards">{list.map(card)}</div>
                 {!list.length && (
                   <p>
                     No matches on SlopCrate.{" "}
@@ -976,7 +981,9 @@ export default function Arcade() {
             {board(true)}
             {unplayed.length > 0 && (
               <section>
-                <h3>{played.length ? "Not played this week" : "Pick a game"}</h3>
+                <h3>
+                  {played.length ? "Not played this week" : "Pick a game"}
+                </h3>
                 <div className="cards">{unplayed.map(card)}</div>
               </section>
             )}
@@ -1328,7 +1335,7 @@ export default function Arcade() {
               {game.title}
             </h2>
             {game.link ? (
-              <>
+              <div className="gameLead">
                 <div className="externalGame">
                   {cover(game)}
                   <p>
@@ -1345,8 +1352,8 @@ export default function Arcade() {
                     Open game page <ArrowUpRight />
                   </a>
                 </div>
-                {details}
-              </>
+                <div className="gameAbout">{details}</div>
+              </div>
             ) : (
               <Arena
                 key={game.id + ":" + page}

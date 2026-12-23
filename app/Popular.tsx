@@ -119,14 +119,13 @@ export function Popular({
               target="_blank"
               rel="noopener noreferrer"
             >
-              <b>#{rank}</b>
               <i>
                 <Icon />
               </i>
               <span>
                 <strong>{title}</strong>
                 <small>
-                  {genre}
+                  #{rank} · {genre}
                   {touch && " · Touch"}
                 </small>
               </span>

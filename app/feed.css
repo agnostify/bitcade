@@ -187,7 +187,7 @@ body:has(.feedPage) {
   letter-spacing: -0.015em;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 .maker {
@@ -201,19 +201,15 @@ body:has(.feedPage) {
   text-wrap: pretty;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 .communityNotice {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  max-width: min(42ch, calc(100% - 24px));
-  padding: 8px 12px;
-  border-radius: var(--r-control);
-  color: #fff;
-  background: #0c0d12dc;
-  pointer-events: none;
+  display: block;
+  max-width: 54ch;
+  margin-top: 8px;
+  color: #d3d3e0;
+  line-height: 1.4;
 }
 .gameCaption .offsiteHost {
   display: flex;
@@ -839,10 +835,6 @@ body:has(.feedPage) {
     line-height: 16px;
     margin-top: 2px;
   }
-  .communityNotice {
-    max-width: calc(100% - 84px);
-    font-size: 13px;
-  }
   .stage.inPlay,
   .stage.inPlay:has(canvas) {
     padding: 0 56px 0 0;
@@ -1266,9 +1258,35 @@ main:not(.feedPage):not(.legalPage) {
 .gamePage p {
   text-wrap: pretty;
 }
-/* Leave room for the first details under the picture on a laptop. */
-@media (min-width: 801px) {
+/* Wide enough for the picture and Play on the left, and what the game is on the right. */
+@media (min-width: 1000px) {
   .gamePage.narrow {
+    max-width: 1200px;
+  }
+  .gameLead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 40px;
+    align-items: start;
+  }
+  .gameLead .gameAbout > :first-child {
+    margin-top: 16px;
+  }
+  .gameLead .credit > p,
+  .gameLead .gameAbout > p {
+    font-size: 18px;
+    line-height: 1.5;
+    color: #e4e4ec;
+  }
+}
+/* One column, or a game being played: the picture stays short enough to leave its details in view. */
+@media (min-width: 801px) and (max-width: 999px) {
+  .gamePage.narrow {
+    max-width: clamp(640px, calc((100dvh - 460px) * 1.778), 960px);
+  }
+}
+@media (min-width: 1000px) {
+  .gamePage.narrow:not(:has(.gameLead)) {
     max-width: clamp(640px, calc((100dvh - 390px) * 1.778), 960px);
   }
 }
@@ -1290,6 +1308,14 @@ main:not(.feedPage):not(.legalPage) {
   padding: 0 28px;
   font-size: 18px;
 }
+@media (min-width: 801px) {
+  .gamePage .externalGame .primary,
+  .gamePage .launch .primary {
+    height: 60px;
+    padding: 0 40px;
+    font-size: 20px;
+  }
+}
 .gamePage .gameStats {
   justify-content: flex-start;
   gap: 8px 20px;
@@ -1305,11 +1331,13 @@ main:not(.feedPage):not(.legalPage) {
   padding: 0 16px;
   border-radius: var(--r-pill);
 }
+@media (max-width: 999px) {
+  .gamePage .gameStats button:last-child:not(:first-child) {
+    margin-left: auto;
+  }
+}
 .gamePage .gameStats button:first-child.active {
   color: var(--lime);
-}
-.gamePage .gameStats button:last-child:not(:first-child) {
-  margin-left: auto;
 }
 nav a.create[href="/remove"] {
   color: var(--muted);
@@ -1406,9 +1434,11 @@ nav a.create[href="/remove"] {
     padding: 0 12px;
     font-size: 14px;
   }
-  .gamePage .launch,
+  .gamePage .launch .cover,
   .gamePage .externalGame .cover {
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 16 / 10;
+    height: auto;
+    border-radius: var(--card);
   }
   .feed {
     grid-template-rows: minmax(0, 1fr) 60px;
@@ -1484,16 +1514,24 @@ nav a.create[href="/remove"] {
     top: 0;
     right: 0;
   }
-  .gamePage .launch .primary,
+  /* In thumb reach, and clear of the picture. */
+  .gamePage .launch {
+    aspect-ratio: auto;
+    background: none;
+    border-radius: 0;
+  }
+  .gamePage .launch::after {
+    display: none;
+  }
   .gamePage .externalGame .primary {
+    grid-area: 2 / 1;
     justify-self: stretch;
-    right: 12px;
-    left: 12px;
-    bottom: 12px;
-    margin: 12px;
+    margin: 12px 0 0;
   }
   .gamePage .launch .primary {
-    margin: 0;
+    position: static;
+    display: flex;
+    margin-top: 12px;
   }
   .browseFilters .tabs button {
     flex: 1;
@@ -1506,6 +1544,7 @@ nav a.create[href="/remove"] {
   .chartGrid {
     grid-template-columns: none;
     grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
     grid-auto-columns: min(280px, 80vw);
     margin: 0 calc(var(--gutter) * -1);
     padding: 2px var(--gutter);
@@ -1515,6 +1554,8 @@ nav a.create[href="/remove"] {
     scrollbar-width: none;
   }
   .chartGrid a {
+    min-height: 60px;
+    padding: 8px 12px;
     scroll-snap-align: start;
   }
   .localTitle {
@@ -1543,6 +1584,9 @@ nav a.create[href="/remove"] {
 
 /* Upright phones: show the whole picture on top, words on solid ground. */
 @media (max-width: 800px) and (min-height: 551px) and (max-aspect-ratio: 1/1) {
+  .scene.world1 {
+    background-position: 79% center;
+  }
   .scene {
     background-color: #12131b;
   }
@@ -1581,4 +1625,12 @@ nav a.create[href="/remove"] {
     gap: 8px 12px;
     font-size: 14px;
   }
+}
+.card .hook {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.4;
 }
