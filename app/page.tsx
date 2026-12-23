@@ -625,6 +625,26 @@ export default function Arcade() {
       {g.comments}
     </span>
   );
+  const card = (g: Game) => (
+    <button className="card" key={g.id} onClick={() => open(g)}>
+      <div className="pic">
+        {cover(g)}
+        <span>
+          {gameLabel(g)}
+          {!!g.duels && " · 1v1"}
+        </span>
+      </div>
+      <div className="info">
+        <strong>{g.title}</strong>
+        <small className="by">{byline(g)}</small>
+        <DeviceLabel mobile={!!g.mobile} />
+        {!!(g.players || g.likes || g.comments) && stats(g)}
+      </div>
+    </button>
+  );
+  // Only a game someone played this week earns a place.
+  const played = ranked.filter((g) => g.players),
+    unplayed = ranked.filter((g) => !g.players);
   const board = (full = false) => (
     <aside>
       <div className="row">
@@ -643,7 +663,7 @@ export default function Arcade() {
           : "Unique players"}{" "}
         · Last 7 days
       </p>
-      {ranked.slice(0, full ? undefined : 5).map((g, i) => (
+      {played.slice(0, full ? undefined : 5).map((g, i) => (
         <button key={g.id} className="rank" onClick={() => open(g)}>
           <b>{i + 1}</b>
           {cover(g)}
@@ -651,15 +671,14 @@ export default function Arcade() {
             <strong>{g.title}</strong>
             <small>{byline(g)}</small>
           </span>
-          {!!g.players && (
-            <>
-              <Users />
-              {g.players}
-            </>
-          )}
+          <Users />
+          {g.players}
           <ChevronRight className="go" aria-hidden />
         </button>
       ))}
+      {full && !played.length && (
+        <p className="noPlays">No plays counted this week yet.</p>
+      )}
       {!full && (
         <a className="all" href="#Leaderboard">
           View leaderboard <ChevronRight />
@@ -934,23 +953,7 @@ export default function Arcade() {
                   <h3 className="localTitle">On SlopCrate</h3>
                 )}
                 <div className="cards">
-                  {list.map((g) => (
-                    <button className="card" key={g.id} onClick={() => open(g)}>
-                      <div className="pic">
-                        {cover(g)}
-                        <span>
-                          {gameLabel(g)}
-                          {!!g.duels && " · 1v1"}
-                        </span>
-                      </div>
-                      <div className="info">
-                        <strong>{g.title}</strong>
-                        <small className="by">{byline(g)}</small>
-                        <DeviceLabel mobile={!!g.mobile} />
-                        {!!(g.players || g.likes || g.comments) && stats(g)}
-                      </div>
-                    </button>
-                  ))}
+                  {list.map(card)}
                 </div>
                 {!list.length && (
                   <p>
@@ -969,7 +972,15 @@ export default function Arcade() {
             </div>
           </>
         ) : page === "Leaderboard" ? (
-          <div className="narrow fullBoard">{board(true)}</div>
+          <div className="boardPage">
+            {board(true)}
+            {unplayed.length > 0 && (
+              <section>
+                <h3>{played.length ? "Not played this week" : "Pick a game"}</h3>
+                <div className="cards">{unplayed.map(card)}</div>
+              </section>
+            )}
+          </div>
         ) : page === "Profile" ? (
           <section className="narrow">
             <h2>

@@ -457,7 +457,7 @@ body:has(.feedPage) {
 .columns.unranked {
   grid-template-columns: minmax(0, 1fr);
 }
-.unranked .cards {
+:is(.unranked, .boardPage) .cards {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .hostPreview {
@@ -535,7 +535,7 @@ body:has(.feedPage) {
   .feedHeader .create {
     margin-left: auto;
   }
-  .unranked .cards {
+  :is(.unranked, .boardPage) .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -680,7 +680,7 @@ body:has(.feedPage) {
     height: calc(100% - 56px);
     max-height: calc(100% - 56px);
   }
-  .unranked .cards {
+  :is(.unranked, .boardPage) .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -1146,9 +1146,6 @@ main:not(.feedPage):not(.legalPage) {
   height: 15px;
   vertical-align: -2px;
 }
-.fullBoard.narrow {
-  max-width: 760px;
-}
 .rank .go {
   margin-left: 4px;
 }
@@ -1175,22 +1172,52 @@ main:not(.feedPage):not(.legalPage) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* One thumbnail size keeps every title on the same line down the page. */
-.fullBoard .rank .cover {
+/* Leaderboard: places for played games, then everything still waiting for a first player. */
+.boardPage aside {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.boardPage aside .row {
+  justify-content: flex-start;
+}
+.boardPage h2 {
+  font-size: 28px;
+}
+.boardPage h3 {
+  margin: 32px 0 12px;
+  font-size: 19px;
+  font-weight: 700;
+}
+.boardPage .noPlays {
+  margin: 0;
+  padding: 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--card);
+  color: #fff;
+  font-size: 16px;
+}
+.boardPage .rank {
+  gap: 16px;
+  max-width: 860px;
+}
+.boardPage .rank .cover {
+  flex: none;
   width: 104px;
   height: 64px;
 }
-.fullBoard .rank {
-  gap: 16px;
-}
 @media (max-width: 480px) {
-  .fullBoard .rank {
+  .boardPage h2 {
+    font-size: 22px;
+  }
+  .boardPage .rank {
     gap: 12px;
   }
-  .fullBoard .rank .cover {
+  .boardPage .rank .cover {
     width: 84px;
     height: 56px;
-    flex: none;
   }
 }
 @media (min-width: 1000px) {
@@ -1491,7 +1518,26 @@ nav a.create[href="/remove"] {
     scroll-snap-align: start;
   }
   .localTitle {
-    margin-top: 20px;
+    margin-top: 16px;
+  }
+  /* The chart's own controls share its lines, so our games start on the first screen. */
+  .webChart:has(> [aria-expanded="false"]):not(:has(:checked)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: center;
+  }
+  .webChart:has(> [aria-expanded="false"]):not(:has(:checked)) > * {
+    grid-column: 1 / -1;
+  }
+  .webChart:has(> [aria-expanded="false"]):not(:has(:checked)) > .chartHeading {
+    grid-area: 1 / 1;
+  }
+  .webChart:has(> [aria-expanded="false"]):not(:has(:checked)) > button {
+    grid-area: 1 / 2;
+  }
+  .webChart:has(> [aria-expanded="false"]):not(:has(:checked)) label {
+    display: none;
   }
 }
 
