@@ -1105,6 +1105,34 @@ main:not(.feedPage):not(.legalPage) {
   border: 0;
   border-radius: var(--r-pill);
   font-weight: 700;
+  /* Our own arrow, so it is not jammed against the edge. */
+  appearance: none;
+  padding-right: 30px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+  background-position:
+    right 17px center,
+    right 12px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.webChart label {
+  padding: 0 14px;
+  background: #1b1b25;
+  border-radius: var(--r-pill);
+  color: var(--muted);
+}
+.webChart label:has(:checked) {
+  background: #263521;
+  color: var(--lime);
+}
+.webChart label:has(:focus-visible) {
+  outline: 2px solid var(--lime);
+}
+.webChart label input {
+  position: absolute;
+  opacity: 0;
 }
 .chartIntro a {
   display: inline;
@@ -1119,18 +1147,10 @@ main:not(.feedPage):not(.legalPage) {
   vertical-align: -2px;
 }
 .fullBoard.narrow {
-  max-width: 960px;
+  max-width: 760px;
 }
 .rank .go {
   margin-left: 4px;
-}
-.fullBoard .rank .cover {
-  width: 72px;
-  height: 48px;
-}
-.fullBoard .rank:nth-of-type(-n + 3) .cover {
-  width: 128px;
-  height: 80px;
 }
 .browseFilters .tabs {
   gap: 0;
@@ -1155,11 +1175,22 @@ main:not(.feedPage):not(.legalPage) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
+/* One thumbnail size keeps every title on the same line down the page. */
+.fullBoard .rank .cover {
+  width: 104px;
+  height: 64px;
+}
+.fullBoard .rank {
+  gap: 16px;
+}
 @media (max-width: 480px) {
-  .fullBoard .rank:nth-of-type(-n + 3) .cover {
-    width: 104px;
-    height: 68px;
+  .fullBoard .rank {
+    gap: 12px;
+  }
+  .fullBoard .rank .cover {
+    width: 84px;
+    height: 56px;
+    flex: none;
   }
 }
 @media (min-width: 1000px) {
@@ -1207,6 +1238,12 @@ main:not(.feedPage):not(.legalPage) {
 }
 .gamePage p {
   text-wrap: pretty;
+}
+/* Leave room for the first details under the picture on a laptop. */
+@media (min-width: 801px) {
+  .gamePage.narrow {
+    max-width: clamp(640px, calc((100dvh - 390px) * 1.778), 960px);
+  }
 }
 .gamePage .duelMenu {
   margin-top: 16px;
@@ -1347,7 +1384,7 @@ nav a.create[href="/remove"] {
     aspect-ratio: 4 / 3;
   }
   .feed {
-    grid-template-rows: minmax(0, 1fr) 56px;
+    grid-template-rows: minmax(0, 1fr) 60px;
   }
   .feedPage footer {
     height: 44px;
@@ -1360,6 +1397,9 @@ nav a.create[href="/remove"] {
 
   .feedSteps {
     bottom: 6px;
+  }
+  .upNext {
+    padding-top: 4px;
   }
   .stageCta {
     right: 80px;
@@ -1409,6 +1449,9 @@ nav a.create[href="/remove"] {
     padding-right: 52px;
     flex-wrap: nowrap;
   }
+  .columns .heading h2 {
+    font-size: 20px;
+  }
   .sortRow {
     position: absolute;
     top: 0;
@@ -1429,6 +1472,9 @@ nav a.create[href="/remove"] {
     flex: 1;
     min-height: 40px;
     font-size: 14px;
+  }
+  .browseFilters {
+    margin: 8px 0 12px;
   }
   .chartGrid {
     grid-template-columns: none;
