@@ -98,10 +98,10 @@ try {
       title: "Original",
       description: "Tap to jump.",
     };
-    const accepted = "2026-12-22";
+    const accepted = "2026-12-22-loopbadger";
     assert.equal((await post(signup)).status(), 403);
     assert.equal(
-      (await post({ ...signup, accepted: "outdated" })).status(),
+      (await post({ ...signup, accepted: "2026-12-22" })).status(),
       403,
     );
     await p.goto(root + "/#Browse");
@@ -192,13 +192,18 @@ try {
     for (const path of ["privacy", "remove", "terms", "dmca"]) {
       const resp = await p.goto(root + "/" + path);
       assert.equal(resp.status(), 200);
+      await expect(p).toHaveTitle(/LoopBadger$/);
+      await expect(p.locator("main")).not.toContainText(/Slopcade/i);
+      await expect(
+        p.getByRole("link", { name: "← LoopBadger" }),
+      ).toHaveAttribute("href", "/#Browse");
       if (path === "terms")
         await expect(
           p.getByRole("link", { name: "appeal a decision" }),
-        ).toHaveAttribute("href", /^mailto:.+\?subject=Slopcade%20appeal$/);
+        ).toHaveAttribute("href", /^mailto:.+\?subject=LoopBadger%20appeal$/);
       if (path === "remove")
         await expect(
-          p.locator("a[href*='subject=Urgent%20Slopcade%20removal']"),
+          p.locator("a[href*='subject=Urgent%20LoopBadger%20removal']"),
         ).toBeVisible();
       await expect(p.locator("main h1")).toBeVisible();
       assert.ok(
@@ -215,6 +220,17 @@ try {
     await expect(p.getByText("Submissions are paused")).toBeVisible();
     await p.goto(root + "/#Discover");
     await expect(p.locator(".reels")).toBeVisible();
+    await expect(p.locator("nav .brand")).toHaveText("LoopBadger");
+    for (const [rel, asset] of [
+      ["icon", "/loopbadger.svg"],
+      ["apple-touch-icon", "/loopbadger-apple.png"],
+    ]) {
+      await expect(p.locator(`link[rel="${rel}"]`)).toHaveAttribute(
+        "href",
+        asset,
+      );
+      assert.equal((await fetch(root + asset)).status, 200);
+    }
     for (const [width, height] of [
       [320, 568],
       [390, 844],

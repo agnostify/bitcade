@@ -24,7 +24,7 @@ const inbox = createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   const msg = JSON.parse(body);
   assert.equal(req.url, "/mail");
-  assert.equal(msg.from, "Slopcade <slopcade@agnostify.com>");
+  assert.equal(msg.from, "LoopBadger <slopcade@agnostify.com>");
   assert.equal(req.headers.authorization, undefined);
   if (msg.to[0] === "full@example.test") {
     res.writeHead(429).end();
@@ -113,8 +113,8 @@ try {
   await expect(
     phone.getByRole("heading", { name: "One Button Jam" }),
   ).toBeVisible();
-  await expect(phone).toHaveTitle(/Slopcade/);
-  await expect(phone.locator("nav .brand")).toHaveText("Slopcade");
+  await expect(phone).toHaveTitle(/LoopBadger/);
+  await expect(phone.locator("nav .brand")).toHaveText("LoopBadger");
   const signup = phone.getByRole("button", { name: "Sign up", exact: true });
   const brand = await phone.locator("nav .brand").boundingBox();
   const button = await signup.boundingBox();
@@ -122,8 +122,11 @@ try {
   assert.ok(button.x + button.width <= 390);
   await signup.click();
   const form = phone.locator("dialog");
-  await expect(form.locator(".accountTitle")).toContainText("Slopcade");
-  await expect(form.locator(".mascot")).toHaveAttribute("src", "/slopcade.svg");
+  await expect(form.locator(".accountTitle")).toContainText("LoopBadger");
+  await expect(form.locator(".mascot")).toHaveAttribute(
+    "src",
+    "/loopbadger.svg",
+  );
   await expect(form.getByLabel("Email (optional)")).toBeVisible();
   await phone.screenshot({ path: "test-results/registration.png" });
   await form.getByLabel("Handle").fill("tester");
@@ -137,14 +140,17 @@ try {
   const verification = delivered[0];
   assert.deepEqual(verification.to, [email]);
   assert.equal(typeof verification.html, "string");
-  assert.equal(verification.subject, "Your Slopcade verification code");
+  assert.equal(verification.subject, "Your LoopBadger verification code");
   const links = ["https://agnostify.com/", "https://agnostify.com/newsletter"];
   assert.ok(verification.text.split("\n").includes(code()));
   for (const link of links)
     assert.ok(verification.text.split("\n").includes(link));
   for (const body of [verification.text, verification.html]) {
-    assert.match(body, /Enter this code in Slopcade for @tester/);
-    assert.doesNotMatch(body, /Bitcade/i);
+    assert.match(body, /Enter this code in LoopBadger for @tester/);
+    assert.doesNotMatch(
+      body.replaceAll("https://slopcade.agnostify.com/", ""),
+      /Bitcade|Slopcade/i,
+    );
     assert.match(body, /10 minutes/);
     assert.ok(!body.includes(email));
   }
@@ -152,14 +158,17 @@ try {
     viewport: { width: 320, height: 600 },
   });
   await message.route("**/*", (route) =>
-    route.request().url() === "https://slopcade.agnostify.com/slopcade.png"
-      ? route.fulfill({ path: "public/slopcade.png", contentType: "image/png" })
+    route.request().url() === "https://slopcade.agnostify.com/loopbadger.png"
+      ? route.fulfill({
+          path: "public/loopbadger.png",
+          contentType: "image/png",
+        })
       : route.abort(),
   );
   await message.setContent(verification.html);
   assert.ok(
     await message
-      .getByAltText("Slopcade")
+      .getByAltText("LoopBadger")
       .evaluate((img) => img.naturalWidth > 0),
   );
   const digits = message.getByText(code(), { exact: true });
@@ -170,7 +179,7 @@ try {
     code(),
   );
   const logo = await message.locator("img").getAttribute("src");
-  assert.equal(logo, "https://slopcade.agnostify.com/slopcade.png");
+  assert.equal(logo, "https://slopcade.agnostify.com/loopbadger.png");
   assert.equal((await fetch(base + new URL(logo).pathname)).status, 200);
   assert.deepEqual(
     await message
@@ -208,8 +217,8 @@ try {
   await login.locator(".primary").click();
   await login.getByLabel("Eight-digit code").waitFor();
   assert.equal(delivered.length, 2);
-  assert.equal(delivered.at(-1).subject, "Reset your Slopcade password");
-  assert.match(delivered.at(-1).text, /Your Slopcade code/);
+  assert.equal(delivered.at(-1).subject, "Reset your LoopBadger password");
+  assert.match(delivered.at(-1).text, /Your LoopBadger code/);
   assert.equal(delivered.at(-1).html, undefined);
   assert.doesNotMatch(delivered.at(-1).text, /agnostify|newsletter/i);
   await login.getByRole("button", { name: "Close" }).click();

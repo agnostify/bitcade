@@ -1,5 +1,5 @@
 import { PolicyLinks } from "./Assent";
-import { contact, revision } from "./policy";
+import { contact, updated } from "./policy";
 
 export function LegalPage({
   title,
@@ -12,10 +12,10 @@ export function LegalPage({
 }) {
   return (
     <main className="legalPage">
-      <a href="/#Browse">← Slopcade</a>
+      <a href="/#Browse">← LoopBadger</a>
       <h1>{title}</h1>
       <p className="fine">
-        Operated by Case Media Company LLC · Agnostify · Updated {revision}
+        Operated by Case Media Company LLC · Agnostify · Updated {updated}
       </p>
       {children}
       {!contactInBody && (

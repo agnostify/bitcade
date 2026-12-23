@@ -69,7 +69,7 @@ const enableStarter =
 // This switch only applies to disposable databases outside Vercel.
 const seed = process.env.VERCEL || process.env.BITCADE_TEST_STARTERS !== "1";
 export const linkStub =
-  "<p>Open the game page in the latest Slopcade to follow this link.</p>";
+  "<p>Open the game page in the latest LoopBadger to follow this link.</p>";
 // Prefer a visible match. A hidden listing still occupies its URL, so
 // moderation is respected even if there are no visible matches.
 const priorLinks = `SELECT l.game,l.link FROM listings l JOIN games g ON g.id=l.game

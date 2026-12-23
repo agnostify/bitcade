@@ -3,10 +3,10 @@ import "@fontsource/space-grotesk/latin-700.css";
 import "./style.css";
 import "./feed.css";
 export const metadata = {
-  applicationName: "Slopcade",
-  icons: { icon: "/slopcade.svg", apple: "/slopcade-apple.png" },
-  title: "Slopcade • Community arcade",
-  description: "Build, share and play free browser games.",
+  applicationName: "LoopBadger",
+  icons: { icon: "/loopbadger.svg", apple: "/loopbadger-apple.png" },
+  title: "LoopBadger • Community arcade",
+  description: "Play free browser games on LoopBadger. No account required.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

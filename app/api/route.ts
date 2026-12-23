@@ -66,7 +66,7 @@ async function respond(req: NextRequest) {
     return await handle(req, body);
   } catch (e) {
     console.error(
-      "Slopcade request failed",
+      "LoopBadger request failed",
       e instanceof Error ? e.name : "unknown",
       typeof e === "object" && e && "code" in e
         ? String(e.code).slice(0, 12)
@@ -458,7 +458,7 @@ async function handle(req: NextRequest, b?: Record<string, unknown>) {
         );
       } else if (action === "play" || action === "visit") {
         if (!current.link && action === "visit")
-          return fail("Open this game in Slopcade.");
+          return fail("Open this game in LoopBadger.");
         if (user && !!current.link === (action === "visit"))
           await query(
             "INSERT INTO plays VALUES(?,?,?) ON CONFLICT(game,name) DO UPDATE SET played=excluded.played",

@@ -84,7 +84,9 @@ export function Popular({
   if (!matches) return <p role="status">Loading itch.io chart…</p>;
   if (!matches.length)
     return !rows?.length && !query && !filter ? (
-      <p role="status">itch.io chart is unavailable. Browse Slopcade below.</p>
+      <p role="status">
+        itch.io chart is unavailable. Browse LoopBadger below.
+      </p>
     ) : null;
   const visible = touchOnly ? matches.filter((game) => game.touch) : matches;
   return (
