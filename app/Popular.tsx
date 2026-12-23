@@ -125,7 +125,7 @@ export function Popular({
               <span>
                 <strong>{title}</strong>
                 <small>
-                  #{rank} · {genre}
+                  <em>#{rank}</em> · {genre}
                   {touch && " · Touch"}
                 </small>
               </span>

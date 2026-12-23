@@ -26,6 +26,8 @@ type Props = {
   stop: () => void;
   member: () => boolean;
   save: (options: Options) => Promise<unknown>;
+  more?: ReactNode;
+  reactions?: ReactNode;
   children?: ReactNode;
 };
 
@@ -41,6 +43,8 @@ export function Arena({
   stop,
   member,
   save,
+  more,
+  reactions,
   children,
 }: Props) {
   const [panel, show] = useState(!!invite),
@@ -158,6 +162,7 @@ export function Arena({
             </span>
           </button>
         )}
+        {reactions}
       </div>
       <div className="gameAbout">
         {!match && (
@@ -197,6 +202,7 @@ export function Arena({
         {!match && !playing && user === game.author && (
           <Settings game={game} save={save} busy={busy} />
         )}
+        {resting && more}
       </div>
     </div>
   );

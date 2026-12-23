@@ -887,8 +887,8 @@ body:has(.feedPage) {
 }
 .categories [aria-pressed="true"],
 .categories [aria-pressed="true"]:hover {
-  background: #263521;
-  color: var(--lime);
+  background: #ececf3;
+  color: #101018;
 }
 .categories [aria-pressed="true"],
 .tabs [aria-pressed="true"] {
@@ -1126,6 +1126,17 @@ main:not(.feedPage):not(.legalPage) {
   position: absolute;
   opacity: 0;
 }
+.webChart label::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--muted);
+  border-radius: 5px;
+}
+.webChart label:has(:checked)::before {
+  border-color: var(--lime);
+  background: var(--lime);
+}
 .chartIntro a {
   display: inline;
   color: var(--lime);
@@ -1183,13 +1194,25 @@ main:not(.feedPage):not(.legalPage) {
   font-weight: 700;
 }
 .boardPage .noPlays {
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
   padding: 20px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--card);
+}
+.boardPage .noPlays p {
+  margin: 0;
   color: #fff;
-  font-size: 16px;
+  font-size: 18px;
+}
+.boardPage .all {
+  display: inline-flex;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--lime);
 }
 .boardPage .rank {
   gap: 16px;
@@ -1239,21 +1262,35 @@ main:not(.feedPage):not(.legalPage) {
   line-height: 1.1;
   margin: 8px 0 0;
 }
-/* The action sits on the picture in the same spot for every game. */
+/* The action sits right under the picture in the same spot for every game. */
 .gamePage .externalGame {
   display: grid;
+  gap: 12px;
   margin: 16px 0;
   text-align: left;
 }
-.gamePage .externalGame > :is(.cover, .primary) {
-  grid-area: 1 / 1;
-}
-.gamePage .externalGame .primary {
-  place-self: end start;
-  margin: 16px;
-}
 .gamePage .externalGame p {
-  margin: 12px 0 0;
+  order: 1;
+  margin: 0;
+}
+.gamePage .launch {
+  display: grid;
+  grid-template-columns: 100%;
+  gap: 12px;
+  aspect-ratio: auto;
+  background: none;
+  border-radius: 0;
+}
+.gamePage .launch::after {
+  display: none;
+}
+.gamePage .launch .primary {
+  position: static;
+}
+.gamePage :is(.launch, .externalGame) .cover {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--card);
 }
 .gamePage p {
   text-wrap: pretty;
@@ -1301,6 +1338,18 @@ main:not(.feedPage):not(.legalPage) {
 .gamePage .scoreBox,
 .gamePage .soloBest {
   background: var(--panel);
+}
+@media (min-width: 801px) and (min-height: 600px) {
+  .stageCta,
+  .startRun .primary,
+  .stage > .stageCta:not(.openOffsite) {
+    height: 60px;
+    padding: 0 40px;
+    font-size: 20px;
+  }
+  .gameCaption {
+    bottom: calc(var(--stage-y) + 80px);
+  }
 }
 .gamePage .externalGame .primary,
 .gamePage .launch .primary {
@@ -1434,11 +1483,8 @@ nav a.create[href="/remove"] {
     padding: 0 12px;
     font-size: 14px;
   }
-  .gamePage .launch .cover,
-  .gamePage .externalGame .cover {
+  .gamePage :is(.launch, .externalGame) .cover {
     aspect-ratio: 16 / 10;
-    height: auto;
-    border-radius: var(--card);
   }
   .feed {
     grid-template-rows: minmax(0, 1fr) 60px;
@@ -1514,25 +1560,6 @@ nav a.create[href="/remove"] {
     top: 0;
     right: 0;
   }
-  /* In thumb reach, and clear of the picture. */
-  .gamePage .launch {
-    aspect-ratio: auto;
-    background: none;
-    border-radius: 0;
-  }
-  .gamePage .launch::after {
-    display: none;
-  }
-  .gamePage .externalGame .primary {
-    grid-area: 2 / 1;
-    justify-self: stretch;
-    margin: 12px 0 0;
-  }
-  .gamePage .launch .primary {
-    position: static;
-    display: flex;
-    margin-top: 12px;
-  }
   .browseFilters .tabs button {
     flex: 1;
     min-height: 40px;
@@ -1544,8 +1571,7 @@ nav a.create[href="/remove"] {
   .chartGrid {
     grid-template-columns: none;
     grid-auto-flow: column;
-    grid-template-rows: repeat(2, auto);
-    grid-auto-columns: min(280px, 80vw);
+    grid-auto-columns: 256px;
     margin: 0 calc(var(--gutter) * -1);
     padding: 2px var(--gutter);
     overflow-x: auto;
@@ -1557,6 +1583,9 @@ nav a.create[href="/remove"] {
     min-height: 60px;
     padding: 8px 12px;
     scroll-snap-align: start;
+  }
+  .chartGrid strong {
+    white-space: nowrap;
   }
   .localTitle {
     margin-top: 16px;
@@ -1629,8 +1658,111 @@ nav a.create[href="/remove"] {
 .card .hook {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   white-space: normal;
   line-height: 1.4;
+}
+.chartGrid em {
+  flex: none;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--lime);
+}
+/* Every card reads the same way: what it is, who made it, where it plays. */
+.card .info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+}
+.card .hook {
+  min-height: 2.8em;
+  margin-bottom: 4px;
+}
+.cardFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: auto;
+}
+.cardFoot .stats {
+  margin: 0;
+}
+.pick .hook {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.boardPage .rank.pick {
+  max-width: none;
+}
+.boardPage .rank > b {
+  width: 20px;
+  text-align: center;
+}
+.boardPage .rank.pick > b {
+  color: var(--muted);
+}
+.boardPage .count {
+  flex: none;
+  min-width: 88px;
+  justify-content: flex-end;
+}
+.boardPage .pick em {
+  flex: none;
+  min-width: 76px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  background: #24262e;
+  color: #fff;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 40px;
+  text-align: center;
+}
+.boardPage .pick:hover em {
+  background: var(--lime);
+  color: #101018;
+}
+@media (max-width: 600px) {
+  .boardPage .count,
+  .boardPage .rank.pick > b {
+    display: none;
+  }
+  .boardPage .pick .hook {
+    white-space: normal;
+  }
+  .boardPage .pick em {
+    min-width: 64px;
+    padding: 0 12px;
+  }
+}
+.gamePage .moreGames {
+  margin-top: 28px;
+}
+.moreGames h3 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 700;
+}
+.moreGames .rank .cover {
+  flex: none;
+  width: 84px;
+  height: 56px;
+}
+.rank.pick:hover strong {
+  color: var(--lime);
+}
+.gamePage .gameStats {
+  margin: 12px 0 0;
+}
+/* One loud link per heading: the chart's source stays readable but quiet. */
+.webChart > .chartIntro a {
+  color: inherit;
+  text-decoration: underline;
 }

@@ -636,18 +636,60 @@ export default function Arcade() {
       </div>
       <div className="info">
         <strong>{g.title}</strong>
-        {byline(g) === "SlopCrate" ? (
-          // Our own games all share a maker and play everywhere, so say what each one is.
-          <small className="hook">{g.description}</small>
-        ) : (
-          <>
-            <small className="by">{byline(g)}</small>
-            <DeviceLabel mobile={!!g.mobile} />
-          </>
-        )}
-        {!!(g.players || g.likes || g.comments) && stats(g)}
+        <small className="hook">{(credit(g) || g).description}</small>
+        <small className="by">{byline(g)}</small>
+        <div className="cardFoot">
+          <DeviceLabel mobile={!!g.mobile} />
+          {!!(g.players || g.likes || g.comments) && stats(g)}
+        </div>
       </div>
     </button>
+  );
+  const row = (g: Game) => (
+    <button key={g.id} className="rank pick" onClick={() => open(g)}>
+      {cover(g)}
+      <span>
+        <strong>{g.title}</strong>
+        <small className="hook">{(credit(g) || g).description}</small>
+      </span>
+      <ChevronRight className="go" aria-hidden />
+    </button>
+  );
+  // Likes and Report stay under the game, whether or not someone is playing.
+  const reactions = game && (
+    <div className="row gameStats">
+      <button
+        className={game.liked ? "active" : ""}
+        onClick={() => member() && run("like")}
+      >
+        <Heart fill={game.liked ? "currentColor" : "none"} />
+        {game.likes} likes
+      </button>
+      {!!game.players && (
+        <span>
+          {game.players} weekly {game.link ? "visitor" : "player"}
+          {game.players === 1 ? "" : "s"}
+        </span>
+      )}
+      {game.id > worlds.length && (
+        <button onClick={() => report()}>Report game</button>
+      )}
+    </div>
+  );
+  // Games like this one first, so there is always somewhere to go next.
+  const more = game && (
+    <section className="moreGames">
+      <h3>More games</h3>
+      {ranked
+        .filter((g) => g.id !== game.id)
+        .sort(
+          (a, b) =>
+            +(categoryOf(b) === categoryOf(game)) -
+            +(categoryOf(a) === categoryOf(game)),
+        )
+        .slice(0, 3)
+        .map(row)}
+    </section>
   );
   // Only a game someone played this week earns a place.
   const played = ranked.filter((g) => g.players),
@@ -684,7 +726,14 @@ export default function Arcade() {
         </button>
       ))}
       {full && !played.length && (
-        <p className="noPlays">No plays counted this week yet.</p>
+        <div className="noPlays">
+          <p>No plays counted this week yet.</p>
+          {unplayed[0] && (
+            <button className="primary" onClick={() => open(unplayed[0])}>
+              <Play fill="currentColor" /> Play {unplayed[0].title}
+            </button>
+          )}
+        </div>
       )}
       {!full && (
         <a className="all" href="#Leaderboard">
@@ -984,7 +1033,31 @@ export default function Arcade() {
                 <h3>
                   {played.length ? "Not played this week" : "Pick a game"}
                 </h3>
-                <div className="cards">{unplayed.map(card)}</div>
+                <div className="picks">
+                  {unplayed.slice(0, 8).map((g) => (
+                    <button
+                      key={g.id}
+                      className="rank pick"
+                      onClick={() => open(g)}
+                    >
+                      <b aria-hidden>–</b>
+                      {cover(g)}
+                      <span>
+                        <strong>{g.title}</strong>
+                        <small className="hook">
+                          {(credit(g) || g).description}
+                        </small>
+                      </span>
+                      <small className="count">
+                        0 {g.link ? "visitors" : "players"}
+                      </small>
+                      <em>{g.link ? "View" : "Play"}</em>
+                    </button>
+                  ))}
+                </div>
+                <a className="all" href="#Browse">
+                  Browse all games <ChevronRight />
+                </a>
               </section>
             )}
           </div>
@@ -1336,23 +1409,29 @@ export default function Arcade() {
             </h2>
             {game.link ? (
               <div className="gameLead">
-                <div className="externalGame">
-                  {cover(game)}
-                  <p>
-                    This game opens outside SlopCrate on{" "}
-                    <b>{new URL(game.link).host}</b>.
-                  </p>
-                  <a
-                    href={game.link}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow ugc"
-                    className="primary"
-                    onClick={() => visit(game)}
-                  >
-                    Open game page <ArrowUpRight />
-                  </a>
+                <div>
+                  <div className="externalGame">
+                    {cover(game)}
+                    <p>
+                      This game opens outside SlopCrate on{" "}
+                      <b>{new URL(game.link).host}</b>.
+                    </p>
+                    <a
+                      href={game.link}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow ugc"
+                      className="primary"
+                      onClick={() => visit(game)}
+                    >
+                      Open game page <ArrowUpRight />
+                    </a>
+                  </div>
+                  {reactions}
                 </div>
-                <div className="gameAbout">{details}</div>
+                <div className="gameAbout">
+                  {details}
+                  {more}
+                </div>
               </div>
             ) : (
               <Arena
@@ -1373,28 +1452,12 @@ export default function Arcade() {
                 stop={() => play(false)}
                 member={member}
                 save={(opts) => run("settings", opts)}
+                more={more}
+                reactions={reactions}
               >
                 {details}
               </Arena>
             )}
-            <div className="row gameStats">
-              <button
-                className={game.liked ? "active" : ""}
-                onClick={() => member() && run("like")}
-              >
-                <Heart fill={game.liked ? "currentColor" : "none"} />
-                {game.likes} likes
-              </button>
-              {!!game.players && (
-                <span>
-                  {game.players} weekly {game.link ? "visitor" : "player"}
-                  {game.players === 1 ? "" : "s"}
-                </span>
-              )}
-              {game.id > worlds.length && (
-                <button onClick={() => report()}>Report game</button>
-              )}
-            </div>
             <div className="row">
               <h2 id="discussion" tabIndex={-1}>
                 Discussion ({game.comments})
