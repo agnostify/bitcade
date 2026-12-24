@@ -890,8 +890,8 @@ body:has(.feedPage) {
 }
 .categories [aria-pressed="true"],
 .categories [aria-pressed="true"]:hover {
-  background: #263521;
-  color: var(--lime);
+  background: #3a5321;
+  color: #dcffa3;
 }
 .categories [aria-pressed="true"],
 .tabs [aria-pressed="true"] {
@@ -1859,19 +1859,7 @@ nav a.create[href="/remove"] {
 .gameLead .gameAbout > .deviceSummary:first-child {
   margin-top: 16px;
 }
-/* Two short rows show four games from the chart instead of one and a sliver. */
-@media (max-width: 800px) and (min-height: 551px) {
-  .chartGrid {
-    grid-template-rows: repeat(2, auto);
-    grid-auto-columns: min(272px, 74vw);
-    gap: 8px;
-  }
-  .chartGrid a {
-    min-height: 56px;
-    padding: 6px 12px;
-  }
-}
-/* The leaderboard uses the whole page: the empty week sits beside the heading, games fill two columns. */
+/* The leaderboard uses the whole page: three open places in an empty week, then games in two columns. */
 .boardPage :is(.rank, .noPlays, .all) {
   max-width: none;
 }
@@ -1880,15 +1868,6 @@ nav a.create[href="/remove"] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 56px;
-  }
-  .boardPage:has(.noPlays) aside {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-  .boardPage aside .noPlays {
-    grid-area: 1 / 2 / 3;
-    padding: 16px 16px 16px 24px;
   }
   .boardPage:not(:has(.noPlays)):has(.picks) {
     display: grid;
@@ -1901,6 +1880,103 @@ nav a.create[href="/remove"] {
   }
 }
 .boardPage a.all {
+  border: 0;
   width: auto;
   justify-content: flex-start;
+}
+@media (max-width: 800px) and (min-height: 551px) {
+  .chartGrid small {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+/* Short phones: a shallower picture keeps Play on the first screen. */
+@media (max-width: 800px) and (min-height: 551px) and (max-height: 640px) {
+  .gamePage :is(.launch, .externalGame) .cover {
+    aspect-ratio: 5 / 2;
+  }
+}
+.boardPage .noPlays {
+  display: block;
+  margin-top: 16px;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.boardPage .noPlays p {
+  font-size: 17px;
+  text-wrap: pretty;
+}
+.noPlays ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.noPlays li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 0 20px;
+  border: 1px dashed #ffffff2e;
+  border-radius: var(--r-card);
+  color: var(--muted);
+}
+.noPlays b {
+  color: #fff;
+  font-size: 28px;
+}
+.noPlays li:first-child b {
+  color: var(--lime);
+}
+/* With no board to climb yet, the first game is the one obvious thing to do. */
+.boardPage:has(.noPlays) .pick:first-child em {
+  background: var(--lime);
+  color: #101018;
+}
+.gamePage .madeBy a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin: -10px 0;
+  color: var(--lime);
+}
+.gamePage .madeBy svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 999px) {
+  .gameAbout {
+    margin-top: 20px;
+  }
+}
+@media (max-width: 480px) {
+  .noPlays li {
+    min-height: 60px;
+    padding: 0 14px;
+    gap: 8px;
+  }
+  .noPlays b {
+    font-size: 22px;
+  }
+  .gamePage .gameHook {
+    font-size: 16px;
+  }
+}
+@media (max-width: 800px) and (min-height: 641px) {
+  .gamePage :is(.launch, .externalGame) .cover {
+    aspect-ratio: 16 / 9;
+  }
+}
+@media (min-width: 801px) and (min-height: 641px) {
+  .scene:not(:has(.inPlay)) .feedActions button[data-label]::after {
+    font-size: 13px;
+    text-shadow:
+      0 0 6px #060612,
+      0 1px 3px #060612;
+  }
 }

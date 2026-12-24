@@ -57,48 +57,61 @@ function GameCredit({ game }: { game: Game }) {
   const item = credit(game);
   if (!item) return null;
   const repo = item.repo && "https://github.com/" + item.repo;
+  const ownCover = !item.cover.endsWith(".svg");
   return (
     <div className="credit">
       {item.madeWith && <small>Made with {item.madeWith}</small>}
       {game.author !== "bitcade" && <small>Listed by @{game.author}</small>}
-      <div>
-        <a
-          href={
-            item.site ||
-            (repo
-              ? "https://github.com/" + item.repo!.split("/")[0]
-              : item.link)
-          }
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {byline(game)} <ArrowUpRight />
-        </a>
-        {repo && (
-          <a href={repo} target="_blank" rel="noopener noreferrer">
-            <CodeXml /> Source code
-          </a>
-        )}
-        {repo && (
-          <a
-            href={repo + "/blob/HEAD/" + item.licenseFile}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {item.license} code license
-          </a>
-        )}
-        {!item.cover.endsWith(".svg") && (
-          <a
-            href="/picks/credits.txt"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Cover credits
-          </a>
-        )}
-      </div>
+      {(repo || ownCover) && (
+        <div>
+          {repo && (
+            <>
+              <a href={repo} target="_blank" rel="noopener noreferrer">
+                <CodeXml /> Source code
+              </a>
+              <a
+                href={repo + "/blob/HEAD/" + item.licenseFile}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {item.license} code license
+              </a>
+            </>
+          )}
+          {ownCover && (
+            <a
+              href="/picks/credits.txt"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Cover credits
+            </a>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** The maker's name, linked to their own page when we know it. */
+function MadeBy({ game }: { game: Game }) {
+  const item = credit(game);
+  if (!item) return <p className="madeBy">{byline(game)}</p>;
+  return (
+    <p className="madeBy">
+      <a
+        href={
+          item.site ||
+          (item.repo
+            ? "https://github.com/" + item.repo.split("/")[0]
+            : item.link)
+        }
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {byline(game)} <ArrowUpRight />
+      </a>
+    </p>
   );
 }
 
@@ -721,21 +734,14 @@ export default function Arcade() {
       ))}
       {full && !played.length && !loading && !error && (
         <div className="noPlays">
-          <p>No plays counted this week yet.</p>
-          {unplayed[0] && (
-            <button className="primary" onClick={() => open(unplayed[0])}>
-              {unplayed[0].link ? (
-                <>
-                  <ArrowUpRight /> View
-                </>
-              ) : (
-                <>
-                  <Play fill="currentColor" /> Play
-                </>
-              )}{" "}
-              {unplayed[0].title}
-            </button>
-          )}
+          <p>No plays counted this week yet. The first game played takes #1.</p>
+          <ol>
+            {[1, 2, 3].map((n) => (
+              <li key={n}>
+                <b>{n}</b> Open
+              </li>
+            ))}
+          </ol>
         </div>
       )}
       {!full && (
@@ -1401,7 +1407,7 @@ export default function Arcade() {
               {game.title}
             </h2>
             {/* Who made it, what it is and the warning all come before Play. */}
-            <p className="madeBy">{byline(game)}</p>
+            <MadeBy game={game} />
             <p className="gameHook">{(credit(game) || game).description}</p>
             {!!game.uploaded && (
               <small className="communityNotice">

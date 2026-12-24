@@ -390,7 +390,7 @@ try {
   await page.screenshot({ path: dir + "/browse.png", fullPage: true });
   for (const pick of picks) {
     await page.goto(root + "/#pick/" + pick.slug);
-    await expect(page.locator(".credit")).toContainText("By " + pick.maker);
+    await expect(page.locator(".madeBy a")).toContainText("By " + pick.maker);
     if (pick.slug === "city")
       await expect(page.locator(".credit")).toContainText("Listed by @member");
     await expect(page.locator(".externalGame a")).toHaveAttribute(
@@ -409,7 +409,7 @@ try {
         "Made with " + pick.madeWith,
       );
       await expect(
-        page.locator(".credit a").filter({ hasText: "By " + pick.maker }),
+        page.locator(".madeBy a").filter({ hasText: "By " + pick.maker }),
       ).toHaveAttribute("href", pick.site);
     }
     await expect(page.locator(".externalGame img")).toHaveJSProperty(
