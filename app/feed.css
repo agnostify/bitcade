@@ -2011,3 +2011,22 @@ nav a.create[href="/remove"] {
     max-height: max(280px, calc(100dvh - 480px));
   }
 }
+
+/* The count never covers or cuts a game's name or its maker's: long ones take a second line. */
+@media (max-width: 480px) {
+  .boardPage .rank:not(.pick) :is(span, strong, small) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+@media (max-width: 360px) {
+  .boardPage .rank:not(.pick) {
+    gap: 10px;
+  }
+  .boardPage .rank:not(.pick) .cover {
+    width: 60px;
+  }
+  .boardPage .rank:not(.pick) .go {
+    display: none;
+  }
+}
