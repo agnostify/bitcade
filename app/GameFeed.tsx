@@ -14,7 +14,6 @@ import {
   Link2,
   MessageCircle,
   Play,
-  Trophy,
   X,
   Check,
   LoaderCircle,
@@ -235,6 +234,7 @@ function GameStage({
         <button
           className={game.liked ? "active" : ""}
           aria-label={game.liked ? "Unlike" : "Like"}
+          data-label={game.liked ? "Unlike" : "Like"}
           disabled={busy}
           onClick={() => like(game)}
         >
@@ -242,19 +242,28 @@ function GameStage({
           {game.likes || null}
         </button>
         {(!paused || !!game.comments) && (
-          <button aria-label="Discussion" onClick={() => details(game, true)}>
+          <button
+            aria-label="Discussion"
+            data-label="Discuss"
+            onClick={() => details(game, true)}
+          >
             <MessageCircle />
             {game.comments || null}
           </button>
         )}
         <button
           aria-label="Copy game link"
+          data-label="Link"
           onClick={async () => confirm(await copy(game))}
         >
           {copied ? <Check className="active" /> : <Link2 />}
         </button>
-        <button aria-label="Game details" onClick={() => details(game)}>
-          {game.boards ? <Trophy /> : <Info />}
+        <button
+          aria-label="Game details"
+          data-label="Details"
+          onClick={() => details(game)}
+        >
+          <Info />
         </button>
         <span className="copyNote" role="status">
           {copied ? "Link copied" : ""}

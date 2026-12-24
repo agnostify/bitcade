@@ -55,16 +55,10 @@ import { DeviceLabel, DeviceSettings } from "./DeviceSupport";
 
 function GameCredit({ game }: { game: Game }) {
   const item = credit(game);
-  if (!item)
-    return (
-      <p>
-        {byline(game)} · {game.description}
-      </p>
-    );
+  if (!item) return null;
   const repo = item.repo && "https://github.com/" + item.repo;
   return (
     <div className="credit">
-      <p>{item.description}</p>
       {item.madeWith && <small>Made with {item.madeWith}</small>}
       {game.author !== "bitcade" && <small>Listed by @{game.author}</small>}
       <div>
@@ -1037,7 +1031,7 @@ export default function Arcade() {
                   {played.length ? "Not played this week" : "Pick a game"}
                 </h3>
                 <div className="picks">
-                  {unplayed.slice(0, 8).map((g) => (
+                  {unplayed.slice(0, 12).map((g) => (
                     <button
                       key={g.id}
                       className="rank pick"
@@ -1406,7 +1400,9 @@ export default function Arcade() {
             <h2 tabIndex={-1} id="publishedGame">
               {game.title}
             </h2>
-            {/* Read before the game starts, not after it. */}
+            {/* Who made it, what it is and the warning all come before Play. */}
+            <p className="madeBy">{byline(game)}</p>
+            <p className="gameHook">{(credit(game) || game).description}</p>
             {!!game.uploaded && (
               <small className="communityNotice">
                 Community game. Never enter passwords or personal information in

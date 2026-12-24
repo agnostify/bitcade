@@ -825,9 +825,12 @@ body:has(.feedPage) {
   .gameCaption .cardTitle {
     font-size: 24px;
   }
-  .gameCaption p,
-  .gameCaption .maker {
+  .gameCaption p {
     display: none;
+  }
+  .gameCaption .maker {
+    font-size: 13px;
+    line-height: 18px;
   }
   .gameCaption .offsiteHost {
     display: flex;
@@ -887,8 +890,8 @@ body:has(.feedPage) {
 }
 .categories [aria-pressed="true"],
 .categories [aria-pressed="true"]:hover {
-  background: #ececf3;
-  color: #101018;
+  background: #263521;
+  color: var(--lime);
 }
 .categories [aria-pressed="true"],
 .tabs [aria-pressed="true"] {
@@ -1774,4 +1777,130 @@ nav a.create[href="/remove"] {
 .webChart > .chartIntro a {
   color: inherit;
   text-decoration: underline;
+}
+
+/* Every icon beside a game says what it does, unless the screen is too short for words. */
+@media (min-height: 641px) {
+  .scene:not(:has(.inPlay)) .feedActions button[data-label] {
+    position: relative;
+    margin-bottom: 18px;
+  }
+  .scene:not(:has(.inPlay)) .feedActions button[data-label]::after {
+    content: attr(data-label);
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    color: #ecebf4;
+    text-shadow: 0 1px 4px #000c;
+  }
+  .scene:not(:has(.inPlay)) .feedActions {
+    bottom: 12px;
+    gap: 8px;
+  }
+}
+/* On a computer the arrows share the next game's row, so the picture gets the full width. */
+@media (min-width: 801px) and (min-height: 551px) {
+  .feed {
+    --view: min(100%, 1240px, calc((100dvh - var(--bar) - 180px) * 1.778));
+    --edge: calc((100% - var(--view)) / 2);
+  }
+  .upNext {
+    justify-self: start;
+    margin-left: var(--edge);
+  }
+  .upNext > svg {
+    display: none;
+  }
+  .feedSteps {
+    top: auto;
+    right: var(--edge);
+    bottom: 18px;
+    transform: none;
+    flex-direction: row;
+    gap: 12px;
+  }
+  .stage::before {
+    background:
+      radial-gradient(
+        ellipse 58% 62% at 0% 100%,
+        rgba(6, 6, 18, 0.72),
+        transparent
+      ),
+      linear-gradient(
+        0deg,
+        rgba(6, 6, 18, 0.94),
+        rgba(6, 6, 18, 0.5) 16%,
+        transparent 44%
+      );
+  }
+}
+/* Game page: maker, what it is, then the warning, all above the picture. */
+.gamePage .madeBy {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+.gamePage .gameHook {
+  max-width: 66ch;
+  margin: 8px 0 0;
+  color: #e4e4ec;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.gamePage .communityNotice {
+  max-width: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+.gameLead .gameAbout > .deviceSummary:first-child {
+  margin-top: 16px;
+}
+/* Two short rows show four games from the chart instead of one and a sliver. */
+@media (max-width: 800px) and (min-height: 551px) {
+  .chartGrid {
+    grid-template-rows: repeat(2, auto);
+    grid-auto-columns: min(272px, 74vw);
+    gap: 8px;
+  }
+  .chartGrid a {
+    min-height: 56px;
+    padding: 6px 12px;
+  }
+}
+/* The leaderboard uses the whole page: the empty week sits beside the heading, games fill two columns. */
+.boardPage :is(.rank, .noPlays, .all) {
+  max-width: none;
+}
+@media (min-width: 1000px) {
+  .boardPage:has(.noPlays) .picks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 56px;
+  }
+  .boardPage:has(.noPlays) aside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .boardPage aside .noPlays {
+    grid-area: 1 / 2 / 3;
+    padding: 16px 16px 16px 24px;
+  }
+  .boardPage:not(:has(.noPlays)):has(.picks) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 56px;
+    align-items: start;
+  }
+  .boardPage:not(:has(.noPlays)) h3 {
+    margin-top: 8px;
+  }
+}
+.boardPage a.all {
+  width: auto;
+  justify-content: flex-start;
 }
