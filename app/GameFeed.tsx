@@ -243,7 +243,7 @@ function GameStage({
         </button>
         {(!paused || !!game.comments) && (
           <button
-            aria-label="Discussion"
+            aria-label="Discuss"
             data-label="Discuss"
             onClick={() => details(game, true)}
           >

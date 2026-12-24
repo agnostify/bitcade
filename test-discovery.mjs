@@ -458,7 +458,7 @@ try {
   );
   assert.equal(await players(), 1);
   await button("Stop game").click();
-  await button("Discussion").click();
+  await button("Discuss").click();
   await expect(p.locator("#discussion")).toBeFocused();
   await expect(p.locator('nav a[href="#Profile"]')).toContainText("100 XP");
   await p.goBack();

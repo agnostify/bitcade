@@ -1811,6 +1811,8 @@ nav a.create[href="/remove"] {
   .upNext {
     justify-self: start;
     margin-left: var(--edge);
+    /* Room for the two arrows, however long the next title is. */
+    max-width: min(416px, calc(var(--view) - 172px));
   }
   .upNext > svg {
     display: none;
@@ -1884,12 +1886,6 @@ nav a.create[href="/remove"] {
   width: auto;
   justify-content: flex-start;
 }
-@media (max-width: 800px) and (min-height: 551px) {
-  .chartGrid small {
-    overflow: hidden;
-    white-space: nowrap;
-  }
-}
 /* Short phones: a shallower picture keeps Play on the first screen. */
 @media (max-width: 800px) and (min-height: 551px) and (max-height: 640px) {
   .gamePage :is(.launch, .externalGame) .cover {
@@ -1916,6 +1912,9 @@ nav a.create[href="/remove"] {
   min-height: 44px;
   margin: -10px 0;
   color: var(--lime);
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
 }
 .gamePage .madeBy svg {
   width: 16px;
@@ -2013,11 +2012,10 @@ nav a.create[href="/remove"] {
 }
 
 /* The count never covers or cuts a game's name or its maker's: long ones take a second line. */
-@media (max-width: 480px) {
-  .boardPage .rank:not(.pick) :is(span, strong, small) {
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
+.boardPage .rank :is(span, strong),
+.boardPage .rank:not(.pick) small {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 @media (max-width: 360px) {
   .boardPage .rank:not(.pick) {
