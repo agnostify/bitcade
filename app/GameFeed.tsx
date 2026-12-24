@@ -273,6 +273,13 @@ function GameStage({
   );
 }
 
+// With no index, every game is a place to stop.
+function stopNear(el: HTMLElement, at?: number) {
+  for (const [i, reel] of [...el.children].entries())
+    (reel as HTMLElement).style.scrollSnapAlign =
+      at !== undefined && Math.abs(i - at) > 1 ? "none" : "";
+}
+
 export function GameFeed(props: Props) {
   const { games } = props;
   const scroller = useRef<HTMLDivElement>(null);
@@ -313,46 +320,46 @@ export function GameFeed(props: Props) {
     const next = games[indexAt(el)];
     if (next) select(next.id);
   });
+  // A long, fast swipe can carry past the next game before the browser
+  // picks where to stop, which skips it. While a swipe is moving, leave
+  // only the games on either side of it as places to stop. Settling, or a
+  // change in the number of games, restores them all.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const nearest = () => Math.round(el.scrollTop / el.clientHeight);
+    const touch = (e: TouchEvent) => {
+      if (e.touches.length === 1 && el.clientHeight) stopNear(el, nearest());
+    };
+    // A tap never scrolls, so nothing settles after it.
+    const lift = (e: TouchEvent) => {
+      if (e.touches.length) return;
+      if (Math.abs(el.scrollTop - nearest() * el.clientHeight) < 1)
+        stopNear(el);
+    };
+    el.addEventListener("touchstart", touch, { passive: true });
+    el.addEventListener("touchend", lift);
+    el.addEventListener("touchcancel", lift);
+    return () => {
+      stopNear(el);
+      el.removeEventListener("touchstart", touch);
+      el.removeEventListener("touchend", lift);
+      el.removeEventListener("touchcancel", lift);
+    };
+  }, [games.length]);
   const hasGames = games.length > 0;
   // A drag can cross the midpoint and reverse. Keep the original player
   // mounted until the browser has settled on a different game.
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    // A long, fast swipe can carry past the next game before the browser
-    // picks where to stop, which skips it. While a swipe is moving, leave
-    // only the games on either side of it as places to stop.
-    const stops = (at?: number) => {
-      for (const [i, reel] of [...el.children].entries())
-        (reel as HTMLElement).style.scrollSnapAlign =
-          at !== undefined && Math.abs(i - at) > 1 ? "none" : "";
-    };
-    const touch = (e: TouchEvent) => {
-      if (e.touches.length === 1 && el.clientHeight) stops(indexAt(el));
-    };
-    // A tap never scrolls, so no settle follows to restore the stops.
-    const lift = () => {
-      if (Math.abs(el.scrollTop - indexAt(el) * el.clientHeight) < 1) stops();
-    };
-    el.addEventListener("touchstart", touch, { passive: true });
-    el.addEventListener("touchend", lift);
-    el.addEventListener("touchcancel", lift);
-    const unlisten = () => {
-      stops();
-      el.removeEventListener("touchstart", touch);
-      el.removeEventListener("touchend", lift);
-      el.removeEventListener("touchcancel", lift);
-    };
     const settle = () => {
-      stops();
+      stopNear(el);
       settleAt(el);
     };
     if ("onscrollend" in el) {
       el.addEventListener("scrollend", settle);
-      return () => {
-        unlisten();
-        el.removeEventListener("scrollend", settle);
-      };
+      return () => el.removeEventListener("scrollend", settle);
     }
     // Older browsers can pause partway through a drag. Wait until the
     // finger is lifted and momentum scrolling stops.
@@ -367,8 +374,8 @@ export function GameFeed(props: Props) {
       held = true;
       clearTimeout(timer);
     };
-    const release = () => {
-      held = false;
+    const release = (e: TouchEvent) => {
+      held = e.touches.length > 0;
       idle();
     };
     target.addEventListener("scroll", idle);
@@ -376,7 +383,6 @@ export function GameFeed(props: Props) {
     target.addEventListener("touchend", release);
     target.addEventListener("touchcancel", release);
     return () => {
-      unlisten();
       clearTimeout(timer);
       target.removeEventListener("scroll", idle);
       target.removeEventListener("touchstart", hold);

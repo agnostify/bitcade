@@ -546,6 +546,44 @@ try {
   await expect(oldBrowser.locator(".startRun")).toBeInViewport();
   await oldBrowser.close();
 
+  // Stopping points must come back after a tap, even once the feed has
+  // grown, and must stay limited until the last finger lifts.
+  const growing = await memberContext.newPage();
+  await growing.route(root + "/api**", async (route) => {
+    const grown = route.request().method() === "POST";
+    const response = await route.fetch({ method: "GET", postData: "" });
+    const state = await response.json();
+    if (!grown) state.games = state.games.filter((g) => g.mobile).slice(0, 3);
+    await route.fulfill({ response, json: state });
+  });
+  await growing.goto(root);
+  const slides = growing.locator(".reel");
+  await expect(slides).toHaveCount(3);
+  await growing.getByRole("button", { name: /^(Unlike|Like)$/ }).click();
+  await expect.poll(() => slides.count()).toBeGreaterThan(3);
+  const total = await slides.count();
+  await growing.locator(".reels").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(growing.locator(".counter")).toContainText(
+    total + " / " + total,
+  );
+  const fingers = (type, touches) =>
+    growing.locator(".reels").evaluate(
+      (el, [type, touches]) => {
+        const event = new Event(type);
+        Object.defineProperty(event, "touches", { value: touches });
+        el.dispatchEvent(event);
+        return [...el.children].filter((r) => r.style.scrollSnapAlign).length;
+      },
+      [type, Array(touches).fill({})],
+    );
+  assert.equal(await fingers("touchstart", 1), total - 2);
+  assert.equal(await fingers("touchstart", 2), total - 2);
+  assert.equal(await fingers("touchend", 1), total - 2);
+  assert.equal(await fingers("touchend", 0), 0);
+  await growing.close();
+
   // Test a link in a fresh account and intercept its destination locally.
   const phone = await b.newPage({
     viewport: { width: 390, height: 844 },
