@@ -890,8 +890,8 @@ body:has(.feedPage) {
 }
 .categories [aria-pressed="true"],
 .categories [aria-pressed="true"]:hover {
-  background: #3a5321;
-  color: #dcffa3;
+  background: #ececf3;
+  color: #101018;
 }
 .categories [aria-pressed="true"],
 .tabs [aria-pressed="true"] {
@@ -1953,46 +1953,13 @@ nav a.create[href="/remove"] {
 .phoneOnly {
   display: none;
 }
-.chartGrid small > span {
-  flex: 0 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* Phones: a one-line intro and two chart cards side by side, so our own games start sooner. */
+/* Phones: a one-line intro, so our own games start sooner. */
 @media (max-width: 800px) and (min-height: 551px) {
   .wideOnly {
     display: none;
   }
   .phoneOnly {
     display: inline;
-  }
-}
-@media (max-width: 480px) and (min-height: 551px) {
-  .chartGrid {
-    grid-auto-columns: calc((100vw - var(--gutter) * 2 - 8px) / 2);
-  }
-  .chartGrid a {
-    gap: 8px;
-    padding: 8px 10px;
-  }
-  .chartGrid small {
-    font-size: 13px;
-  }
-  .chartGrid a > svg {
-    display: none;
-  }
-  .chartGrid i {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
-  }
-  .chartGrid i svg {
-    width: 20px;
-    height: 20px;
-  }
-  .chartGrid strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 }
 /* On a computer the side column starts beside the title, and the picture leaves room for Play below it. */

@@ -127,10 +127,7 @@ export function Popular({
               <span>
                 <strong>{title}</strong>
                 <small>
-                  <em>#{rank}</em>
-                  <span className={touch ? "wideOnly" : undefined}>
-                    {" · " + genre}
-                  </span>
+                  <em>#{rank}</em> · {genre}
                   {touch && " · Touch"}
                 </small>
               </span>
