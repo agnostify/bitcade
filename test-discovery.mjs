@@ -299,11 +299,12 @@ try {
   }
   assert.equal(shared, root + "/?src=share#Discover/8");
   const touch = await recipient.context().newCDPSession(recipient);
-  const swipeUp = async () => {
-    for (const y of [630, 560, 490, 420, 350, 280, 210, 140]) {
+  const swipe = async (from, to) => {
+    const step = (to - from) / 8;
+    for (let i = 0; i <= 8; i++) {
       await touch.send("Input.dispatchTouchEvent", {
-        type: y === 630 ? "touchStart" : "touchMove",
-        touchPoints: [{ x: 155, y }],
+        type: i ? "touchMove" : "touchStart",
+        touchPoints: [{ x: 155, y: from + i * step }],
       });
     }
     await touch.send("Input.dispatchTouchEvent", {
@@ -311,6 +312,7 @@ try {
       touchPoints: [],
     });
   };
+  const swipeUp = () => swipe(630, 140);
   await swipeUp();
   await expect(recipient.locator(".feed h1")).toHaveText("Earlier");
   assert.equal(starts, 0);
@@ -323,6 +325,21 @@ try {
   db.exec("DELETE FROM hidden WHERE game=7");
   await recipient.goto(root);
   await expect(recipient.locator(".feed h1")).toHaveText("Skybound");
+  // Even a full-screen flick moves one game, in both directions.
+  const settledOn = async (name) => {
+    await expect(recipient.locator(".feed h1")).toHaveText(name);
+    await expect(
+      recipient.locator('.reel[style*="scroll-snap-align"]'),
+    ).toHaveCount(0);
+  };
+  await swipe(640, 40);
+  await settledOn("Toppleverse");
+  await swipe(640, 40);
+  await settledOn("Earlier");
+  await swipe(130, 730);
+  await settledOn("Toppleverse");
+  await swipe(130, 730);
+  await settledOn("Skybound");
   await recipient.getByRole("button", { name: "Play now" }).tap();
   const run = await recipient.locator("canvas").elementHandle();
   // Drag more than half a screen up, then move back without releasing.
@@ -528,6 +545,44 @@ try {
   await expect(oldBrowser.locator(".feed h1")).toHaveText("A".repeat(40));
   await expect(oldBrowser.locator(".startRun")).toBeInViewport();
   await oldBrowser.close();
+
+  // Stopping points must come back after a tap, even once the feed has
+  // grown, and must stay limited until the last finger lifts.
+  const growing = await memberContext.newPage();
+  await growing.route(root + "/api**", async (route) => {
+    const grown = route.request().method() === "POST";
+    const response = await route.fetch({ method: "GET", postData: "" });
+    const state = await response.json();
+    if (!grown) state.games = state.games.filter((g) => g.mobile).slice(0, 3);
+    await route.fulfill({ response, json: state });
+  });
+  await growing.goto(root);
+  const slides = growing.locator(".reel");
+  await expect(slides).toHaveCount(3);
+  await growing.getByRole("button", { name: /^(Unlike|Like)$/ }).click();
+  await expect.poll(() => slides.count()).toBeGreaterThan(3);
+  const total = await slides.count();
+  await growing.locator(".reels").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(growing.locator(".counter")).toContainText(
+    total + " / " + total,
+  );
+  const fingers = (type, touches) =>
+    growing.locator(".reels").evaluate(
+      (el, [type, touches]) => {
+        const event = new Event(type);
+        Object.defineProperty(event, "touches", { value: touches });
+        el.dispatchEvent(event);
+        return [...el.children].filter((r) => r.style.scrollSnapAlign).length;
+      },
+      [type, Array(touches).fill({})],
+    );
+  assert.equal(await fingers("touchstart", 1), total - 2);
+  assert.equal(await fingers("touchstart", 2), total - 2);
+  assert.equal(await fingers("touchend", 1), total - 2);
+  assert.equal(await fingers("touchend", 0), 0);
+  await growing.close();
 
   // Test a link in a fresh account and intercept its destination locally.
   const phone = await b.newPage({
