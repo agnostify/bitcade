@@ -319,10 +319,40 @@ export function GameFeed(props: Props) {
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const settle = () => settleAt(el);
+    // A long, fast swipe can carry past the next game before the browser
+    // picks where to stop, which skips it. While a swipe is moving, leave
+    // only the games on either side of it as places to stop.
+    const stops = (at?: number) => {
+      for (const [i, reel] of [...el.children].entries())
+        (reel as HTMLElement).style.scrollSnapAlign =
+          at !== undefined && Math.abs(i - at) > 1 ? "none" : "";
+    };
+    const touch = (e: TouchEvent) => {
+      if (e.touches.length === 1 && el.clientHeight) stops(indexAt(el));
+    };
+    // A tap never scrolls, so no settle follows to restore the stops.
+    const lift = () => {
+      if (Math.abs(el.scrollTop - indexAt(el) * el.clientHeight) < 1) stops();
+    };
+    el.addEventListener("touchstart", touch, { passive: true });
+    el.addEventListener("touchend", lift);
+    el.addEventListener("touchcancel", lift);
+    const unlisten = () => {
+      stops();
+      el.removeEventListener("touchstart", touch);
+      el.removeEventListener("touchend", lift);
+      el.removeEventListener("touchcancel", lift);
+    };
+    const settle = () => {
+      stops();
+      settleAt(el);
+    };
     if ("onscrollend" in el) {
       el.addEventListener("scrollend", settle);
-      return () => el.removeEventListener("scrollend", settle);
+      return () => {
+        unlisten();
+        el.removeEventListener("scrollend", settle);
+      };
     }
     // Older browsers can pause partway through a drag. Wait until the
     // finger is lifted and momentum scrolling stops.
@@ -346,6 +376,7 @@ export function GameFeed(props: Props) {
     target.addEventListener("touchend", release);
     target.addEventListener("touchcancel", release);
     return () => {
+      unlisten();
       clearTimeout(timer);
       target.removeEventListener("scroll", idle);
       target.removeEventListener("touchstart", hold);

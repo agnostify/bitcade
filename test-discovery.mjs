@@ -299,11 +299,12 @@ try {
   }
   assert.equal(shared, root + "/?src=share#Discover/8");
   const touch = await recipient.context().newCDPSession(recipient);
-  const swipeUp = async () => {
-    for (const y of [630, 560, 490, 420, 350, 280, 210, 140]) {
+  const swipe = async (from, to) => {
+    const step = (to - from) / 8;
+    for (let i = 0; i <= 8; i++) {
       await touch.send("Input.dispatchTouchEvent", {
-        type: y === 630 ? "touchStart" : "touchMove",
-        touchPoints: [{ x: 155, y }],
+        type: i ? "touchMove" : "touchStart",
+        touchPoints: [{ x: 155, y: from + i * step }],
       });
     }
     await touch.send("Input.dispatchTouchEvent", {
@@ -311,6 +312,7 @@ try {
       touchPoints: [],
     });
   };
+  const swipeUp = () => swipe(630, 140);
   await swipeUp();
   await expect(recipient.locator(".feed h1")).toHaveText("Earlier");
   assert.equal(starts, 0);
@@ -323,6 +325,21 @@ try {
   db.exec("DELETE FROM hidden WHERE game=7");
   await recipient.goto(root);
   await expect(recipient.locator(".feed h1")).toHaveText("Skybound");
+  // Even a full-screen flick moves one game, in both directions.
+  const settledOn = async (name) => {
+    await expect(recipient.locator(".feed h1")).toHaveText(name);
+    await expect(
+      recipient.locator('.reel[style*="scroll-snap-align"]'),
+    ).toHaveCount(0);
+  };
+  await swipe(640, 40);
+  await settledOn("Toppleverse");
+  await swipe(640, 40);
+  await settledOn("Earlier");
+  await swipe(130, 730);
+  await settledOn("Toppleverse");
+  await swipe(130, 730);
+  await settledOn("Skybound");
   await recipient.getByRole("button", { name: "Play now" }).tap();
   const run = await recipient.locator("canvas").elementHandle();
   // Drag more than half a screen up, then move back without releasing.
