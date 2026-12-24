@@ -735,13 +735,20 @@ export default function Arcade() {
       {full && !played.length && !loading && !error && (
         <div className="noPlays">
           <p>No plays counted this week yet. The first game played takes #1.</p>
-          <ol>
-            {[1, 2, 3].map((n) => (
-              <li key={n}>
-                <b>{n}</b> Open
-              </li>
-            ))}
-          </ol>
+          {unplayed[0] && (
+            <button className="primary" onClick={() => open(unplayed[0])}>
+              {unplayed[0].link ? (
+                <>
+                  <ArrowUpRight /> View
+                </>
+              ) : (
+                <>
+                  <Play fill="currentColor" /> Play
+                </>
+              )}{" "}
+              {unplayed[0].title}
+            </button>
+          )}
         </div>
       )}
       {!full && (

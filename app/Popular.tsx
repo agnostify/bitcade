@@ -101,7 +101,9 @@ export function Popular({
         </label>
       </div>
       <p className="chartIntro">
-        Selected free arcade games, ranked by itch.io. Open there to play.{" "}
+        <span className="wideOnly">Selected free arcade games, ranked</span>
+        <span className="phoneOnly">Ranked</span> by itch.io. Open there to
+        play.{" "}
         <a href={source} target="_blank" rel="noopener noreferrer">
           Full chart <ArrowUpRight />
         </a>
@@ -125,7 +127,10 @@ export function Popular({
               <span>
                 <strong>{title}</strong>
                 <small>
-                  <em>#{rank}</em> · {genre}
+                  <em>#{rank}</em>
+                  <span className={touch ? "wideOnly" : undefined}>
+                    {" · " + genre}
+                  </span>
                   {touch && " · Touch"}
                 </small>
               </span>
